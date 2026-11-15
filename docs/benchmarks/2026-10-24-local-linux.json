@@ -1,0 +1,14 @@
+{
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "scope": "backend production, empty synthetic SQLite, no browser/tray/Drive network",
+  "startup_to_ready_seconds": 0.549,
+  "idle_seconds": 15,
+  "rss_mean_mib": 112.86,
+  "rss_max_mib": 112.86,
+  "idle_cpu_percent_one_core": 0.133,
+  "threads": 3,
+  "shutdown_seconds": 0.373,
+  "exit_code": 0,
+  "port_closed": true
+}

@@ -1,0 +1,12 @@
+# Imagen de DESARROLLO del frontend (Vite + HMR, código montado por bind mount).
+FROM node:24-bookworm-slim
+
+ENV NODE_ENV=development
+WORKDIR /app
+RUN chown node:node /app
+USER node
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund && sha256sum package-lock.json > node_modules/.lock-hash
+
+EXPOSE 5173
+CMD ["sh", "/app/docker/dev-entrypoint.sh"]

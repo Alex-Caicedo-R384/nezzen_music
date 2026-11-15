@@ -1,0 +1,140 @@
+/* Biblioteca (E5): cabecera contextual, tabla, rejillas y estados. Materiales y tokens de
+   E4 (index.css). Sin backdrop-filter ni sombras por fila o por tarjeta en reposo; las
+   animaciones solo usan transform/opacity y se apagan con movimiento reducido. */
+
+/* --- Tipografía de cabecera compartida --- */
+.nz-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.nz-lib-title { margin-top: 4px; font-family: var(--font-display); font-size: clamp(24px, 2.4vw, 30px); font-weight: 650; line-height: 1.1; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+
+/* --- Cabecera contextual con mosaico de portadas ya cargadas --- */
+.nz-lib-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.nz-hero-mosaic { position: absolute; inset: 0; z-index: -2; display: grid; grid-template-columns: repeat(6, 1fr); pointer-events: none; opacity: calc(0.55 * var(--glow-k, 1)); }
+.nz-hero-mosaic img { width: 100%; height: 100%; object-fit: cover; filter: blur(22px) saturate(1.1); transform: scale(1.4); }
+/* Velo: garantiza la legibilidad con portadas muy claras (oscuro) o en tema claro (claro). */
+.nz-hero-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--surface-content) 0%, color-mix(in oklch, var(--surface-content), transparent 25%) 45%, color-mix(in oklch, var(--surface-content), transparent 55%) 100%),
+    linear-gradient(180deg, transparent 40%, var(--surface-content) 100%); }
+[data-theme='light'] .nz-hero-veil { background:
+    linear-gradient(90deg, oklch(1 0 0 / 0.94) 0%, oklch(1 0 0 / 0.78) 45%, oklch(1 0 0 / 0.55) 100%),
+    linear-gradient(180deg, transparent 40%, oklch(1 0 0 / 0.9) 100%); }
+[data-theme='contrast'] .nz-hero-mosaic, [data-effects='off'] .nz-hero-mosaic { display: none; }
+.nz-hero-cover { width: 64px; height: 64px; flex-shrink: 0; border-radius: 12px; object-fit: cover; }
+/* Compactación al desplazar: la cabecera conserva su altura en el flujo (sin saltos) y
+   solo el bloque secundario se desvanece y la escala del título se reduce con transform. */
+.nz-hero-secondary { transition: opacity var(--motion-menu) var(--ease-out), transform var(--motion-menu) var(--ease-out); transform-origin: left top; }
+.nz-lib-hero[data-compact] .nz-hero-secondary { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+.nz-lib-title { transition: transform var(--motion-standard) var(--ease-out); transform-origin: left bottom; }
+.nz-lib-hero[data-compact] .nz-lib-title { transform: scale(0.9); }
+/* El bloque secundario se pliega con grid-template-rows (1fr → 0fr) en UN solo paso: primero
+   se desvanece (opacity/transform) y, tras ese tiempo, la altura cambia una vez. Antes se
+   interpolaba la altura 380 ms y el contenedor virtualizado se remedía en cada fotograma.
+   Al expandir, la altura vuelve al instante y el contenido aparece después. */
+.nz-hero-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0s linear 0s; }
+.nz-lib-hero[data-compact] .nz-hero-collapse { transition-delay: var(--motion-menu); }
+.nz-hero-collapse > .nz-hero-secondary { min-height: 0; overflow: hidden; }
+.nz-lib-hero[data-compact] .nz-hero-collapse { grid-template-rows: 0fr; }
+.nz-status-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; background: var(--chip); border: 1px solid var(--rim-edge); box-shadow: inset 0 1px 0 var(--rim-light); }
+.nz-status-pill[data-tone='accent'] { color: var(--accent); }
+
+/* --- Campos --- */
+.nz-search-field { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; color: var(--fg-muted); background: var(--chip); border: 1px solid var(--line); transition: border-color var(--motion-quick), box-shadow var(--motion-quick); }
+.nz-search-field input { min-width: 0; flex: 1; background: transparent; outline: none; color: var(--fg); font-size: 12.5px; }
+.nz-search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.nz-select { height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12px; color: var(--fg); background: var(--chip); border: 1px solid var(--line); }
+
+/* --- Tabla (canciones) --- */
+.nz-table-shell { background: color-mix(in oklch, var(--surface-content), transparent 35%); border: 1px solid var(--rim-edge); box-shadow: inset 0 1px 0 var(--rim-light); }
+[data-theme='contrast'] .nz-table-shell { background: var(--surface-content); }
+/* Cabecera sticky opaca: sin backdrop-filter (una capa de desenfoque menos). */
+/* Cabecera fija OPACA: el material de contenido es translúcido y dejaba ver las filas
+   que pasaban por debajo al desplazar. */
+.nz-table-head { background: linear-gradient(var(--surface-content), var(--surface-content)), var(--bg); box-shadow: 0 1px 0 var(--line), 0 6px 12px -10px oklch(0 0 0 / 0.5); }
+.nz-row { transition: background-color var(--motion-quick) ease; }
+.nz-row:hover { background: var(--chip); }
+/* Selección premium: degradado del acento que se desvanece hacia la derecha, barra luminosa
+   y un filo de luz superior. Estático (sin sombras externas ni filtros por fila). */
+.nz-row[data-state='selected'] {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--accent-soft), var(--accent) 10%), var(--accent-soft) 45%, color-mix(in oklch, var(--accent-soft), transparent 45%));
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 var(--rim-light);
+}
+[data-theme='contrast'] .nz-row[data-state='selected'] { background: var(--accent-soft); }
+/* Canción actual: degradado estático con el color de la portada que suena. */
+.nz-row[data-current='true'] { background: linear-gradient(90deg, oklch(0.6 calc(var(--ambient-c) * 1.6) var(--ambient-h) / calc(0.16 * var(--glow-k, 1) + 0.04)), transparent 70%); }
+.nz-row[data-current='true'][data-state='selected'] { background: var(--accent-soft); }
+[data-theme='contrast'] .nz-row[data-current='true'] { background: var(--chip-strong); }
+/* ▶ sobre la portada de la fila (solo hover/foco; el DOM ya existe, sin coste de montaje). */
+.nz-row-play { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; color: #fff; background: oklch(0 0 0 / 0.45); opacity: 0; transition: opacity var(--motion-quick) ease; }
+.nz-row:hover .nz-row-play, .nz-row:focus-within .nz-row-play, .nz-row-play:focus-visible { opacity: 1; }
+/* Acciones rápidas al final de la fila: aparecen con opacity (sin reflujo). */
+.nz-row-actions { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--motion-quick) ease; }
+.nz-row:hover .nz-row-actions, .nz-row:focus-within .nz-row-actions, .nz-row-actions:has([data-state='open']) { opacity: 1; }
+@media (hover: none) { .nz-row-actions { opacity: 1; } }
+
+/* --- Lista móvil de dos líneas (misma rejilla virtualizada, altura fija) --- */
+.nz-mrow { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 0 8px 0 12px; }
+.nz-mrow-title { font-size: 14px; font-weight: 550; line-height: 1.25; }
+.nz-mrow-sub { margin-top: 2px; font-size: 12px; color: var(--fg-muted); }
+.nz-mrow-time { font-size: 11.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+
+/* --- Tarjetas de álbum / artista / género --- */
+.nz-card { position: relative; height: 100%; border-radius: 18px; padding: 8px; transition: background-color var(--motion-quick) ease, transform var(--motion-standard) var(--ease-out); }
+.nz-card:hover, .nz-card:focus-within { background: var(--chip); transform: translateY(-2px); box-shadow: inset 0 1px 0 var(--rim-light); }
+.nz-card-hit { display: block; width: 100%; height: 100%; border-radius: 12px; outline-offset: 4px; cursor: pointer; text-align: left; }
+.nz-card-cover { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: linear-gradient(145deg, var(--surface-2), var(--surface)); outline: 1px solid var(--rim-edge); outline-offset: -1px; }
+.nz-card-cover img { width: 100%; height: 100%; object-fit: cover; }
+.nz-card-artists .nz-card-cover { border-radius: 50%; }
+.nz-cover-mosaic { display: grid; grid-template-columns: 1fr 1fr; }
+.nz-card-text { padding: 9px 4px 0; min-width: 0; }
+.nz-card-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nz-card-sub { margin-top: 2px; font-size: 11.5px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nz-card-artists .nz-card-text { text-align: center; }
+.nz-card-play { position: absolute; right: 16px; width: 40px; height: 40px; opacity: 0; transform: translateY(6px); transition: opacity var(--motion-quick) ease, transform var(--motion-standard) var(--ease-out); }
+.nz-card-albums .nz-card-play { bottom: 66px; }
+.nz-card-artists .nz-card-play { bottom: 62px; }
+.nz-card:hover .nz-card-play, .nz-card:focus-within .nz-card-play { opacity: 1; transform: none; }
+@media (hover: none) { .nz-card-play { opacity: 1; transform: none; } }
+/* Géneros: tarjeta horizontal compacta. */
+.nz-card-genres .nz-card-hit { display: flex; align-items: center; gap: 14px; }
+.nz-card-genres .nz-card-cover { width: 64px; flex-shrink: 0; }
+.nz-card-genres .nz-card-text { padding: 0; flex: 1; }
+.nz-card-genres .nz-card-title { font-size: 14px; }
+.nz-card-genres .nz-card-play { top: 50%; bottom: auto; right: 14px; margin-top: -20px; }
+.nz-monogram { display: grid; place-items: center; width: 100%; height: 100%; font-family: var(--font-display); font-size: clamp(22px, 3vw, 46px); font-weight: 650; color: oklch(1 0 0 / 0.9);
+  background: linear-gradient(135deg, oklch(0.55 0.11 var(--mono-h)), oklch(0.3 0.07 calc(var(--mono-h) + 40))); }
+.nz-card-genres .nz-monogram { font-size: 24px; }
+.nz-card-skeleton, .nz-skel { position: relative; overflow: hidden; border-radius: 16px; background: var(--chip); }
+.nz-card-skeleton::after, .nz-skel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, oklch(1 0 0 / calc(0.06 * var(--glow-k, 1) + 0.02)) 50%, transparent 80%);
+  animation: nz-shimmer 1.6s ease-in-out infinite; }
+@keyframes nz-shimmer { to { transform: translateX(100%); } }
+
+/* --- Estados vacío / carga / error --- */
+.nz-state { margin: auto; display: flex; max-width: 380px; flex-direction: column; align-items: center; gap: 10px; padding: 56px 24px; text-align: center; }
+.nz-state-orb { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 22px; color: var(--accent); background: var(--chip); border: 1px solid var(--rim-edge); box-shadow: inset 0 1px 0 var(--rim-light), 0 14px 40px -14px oklch(0.6 calc(var(--ambient-c) * 1.8) var(--ambient-h) / calc(0.7 * var(--glow-k, 1))); }
+.nz-state-orb-error { color: #f87171; }
+.nz-state-title { margin-top: 6px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.nz-state-text { color: var(--fg-muted); font-size: 13px; line-height: 1.5; }
+.nz-state-actions { margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nz-btn-primary { height: 34px; padding: 0 16px; border-radius: 999px; font-size: 12.5px; font-weight: 550; color: var(--accent-fg); background: linear-gradient(180deg, color-mix(in oklch, var(--accent), oklch(1 0 0) 12%), var(--accent)); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.3), 0 8px 20px -10px var(--accent); transition: transform var(--motion-quick) var(--ease-out); }
+.nz-btn-primary:active { transform: scale(0.96); }
+.nz-btn-ghost { height: 34px; padding: 0 14px; border-radius: 999px; font-size: 12.5px; color: var(--fg-muted); border: 1px solid var(--line); transition: background-color var(--motion-quick); }
+.nz-btn-ghost:hover { background: var(--chip); color: var(--fg); }
+
+/* --- Scrollbar de la tabla ---
+   El carril empieza bajo la cabecera fija (no a su lado), el pulgar es una píldora visible
+   con un mínimo de alto (10.000 filas no lo reducen a un punto), se ensancha y toma el
+   acento al pasar o arrastrar, y en Firefox usa los mismos colores. */
+.nz-table-scroll { scrollbar-gutter: stable; scrollbar-color: color-mix(in oklch, var(--fg) 28%, transparent) transparent; }
+.nz-table-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+.nz-table-scroll::-webkit-scrollbar-track { background: transparent; margin-top: 42px; margin-bottom: 6px; }
+.nz-table-scroll-flat::-webkit-scrollbar-track { margin-top: 6px; }
+.nz-table-scroll::-webkit-scrollbar-thumb {
+  min-height: 48px; border-radius: 999px; border: 3.5px solid transparent; background-clip: padding-box;
+  background-color: color-mix(in oklch, var(--fg) 26%, transparent);
+}
+.nz-table-scroll:hover::-webkit-scrollbar-thumb { background-color: color-mix(in oklch, var(--fg) 38%, transparent); }
+.nz-table-scroll::-webkit-scrollbar-thumb:hover { border-width: 2.5px; background-color: color-mix(in oklch, var(--accent) 70%, var(--fg)); }
+.nz-table-scroll::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--accent); }
+.nz-table-scroll::-webkit-scrollbar-corner { background: transparent; }
+[data-theme='contrast'] .nz-table-scroll::-webkit-scrollbar-thumb { background-color: var(--fg); }

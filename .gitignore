@@ -1,8 +1,6 @@
-**/bin/
-**/obj/
+# Editores
 .vs/
 .vscode/
-TestResults/
 *.db
 *.db-shm
 *.db-wal
@@ -14,3 +12,17 @@ backend/.venv/
 frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
+# Secretos locales
+.env
+.env.*
+!.env.example
+backend/config/oauth-community.json
+# Artefactos de QA local (capturas, informes de Playwright): nunca al repo
+docs/qa/
+.playwright-mcp/
+playwright-report/
+test-results/
+.vite-cache/
+# Configuración privada del modo Windows (también si se copia por error al repo).
+settings.env
+*.lnk

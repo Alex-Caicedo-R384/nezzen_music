@@ -1,0 +1,622 @@
+@property --cinema-h { syntax: '<number>'; inherits: true; initial-value: 265; }
+@property --cinema-c { syntax: '<number>'; inherits: true; initial-value: .035; }
+@property --cinema-h2 { syntax: '<number>'; inherits: true; initial-value: 315; }
+@property --cinema-ambient { syntax: '<number>'; inherits: true; initial-value: .7; }
+
+.cinema {
+  --cinema-fg: #f3f0ed;
+  --cinema-muted: #c3bfbc;
+  /* Mismas curvas y tiempos que la barra y el expandido (index.css). */
+  --cinema-quick: var(--motion-quick, 160ms);
+  --cinema-standard: var(--motion-standard, 380ms);
+  --cinema-slow: var(--motion-slow, 1000ms);
+  --cinema-ease: var(--ease-out, cubic-bezier(.16, 1, .3, 1));
+  position: fixed; inset: 0; z-index: 100; width: 100%; height: 100dvh;
+  color: var(--cinema-fg); background: #0d0d12; outline: none;
+  color-scheme: dark;
+}
+/* Saliendo (transición a modo normal): sin eventos mientras se desvanece. */
+.cinema[data-state='closed'] { pointer-events: none; }
+.cinema ::selection { color: #0d0d12; background: #e5d5c8; }
+.cinema :focus-visible { outline: 2px solid #e5d5c8; outline-offset: 5px; }
+.cinema-scene {
+  position: relative; isolation: isolate; height: 100%; display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden;
+  --fg: var(--cinema-fg); --muted: var(--cinema-muted); --accent: #e5d5c8;
+  --line: #ffffff1c; --line-strong: #ffffff50; --hover: #ffffff14;
+  /* Tokens de controles compartidos (.nz-ctl) fijados a la escena oscura de Cine. */
+  --fg-muted: var(--cinema-muted); --chip: #ffffff12; --chip-strong: #ffffff1f;
+  --rim-light: #ffffff14; --rim-glow: #ffffff38; --glow-k: 1;
+  --ambient-h: var(--cinema-h); --ambient-c: var(--cinema-c);
+  transition: --cinema-h var(--cinema-slow) ease, --cinema-h2 var(--cinema-slow) ease, --cinema-c var(--cinema-slow) ease, --cinema-ambient var(--cinema-standard) ease;
+}
+/* Fondo de la propia portada: filtro estático (nunca animado) y oscurecido para contraste AA.
+   Pila de dos capas como máximo: la saliente se funde mientras entra la nueva. La deriva
+   mueve la pila completa con transform (una sola capa compuesta). */
+.cinema-backdrop-stack { position: absolute; inset: -12%; z-index: -3; pointer-events: none; will-change: transform; }
+.cinema-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  /* Saturada (antes .85): el fondo conserva el color de la portada; el velo de
+     legibilidad (--cover-l) sigue protegiendo el texto con portadas claras. */
+  filter: blur(calc(28px + var(--cinema-blur, .5) * 72px)) saturate(1.3) brightness(.5);
+  opacity: 0; transition: opacity 1400ms ease; }
+.cinema-backdrop[data-loaded='true'] { opacity: calc(.3 + var(--cinema-ambient) * .55); }
+.cinema-scene[data-drift] .cinema-backdrop-stack { animation: cinema-drift 40s ease-in-out infinite alternate; }
+.cinema-scene[data-drift]:not([data-playing]) .cinema-backdrop-stack { animation-play-state: paused; }
+@keyframes cinema-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1.02); }
+  to { transform: translate3d(1.5%, 1.2%, 0) scale(1.06); }
+}
+.cinema-tech { margin-top: 14px; font-size: 11px; letter-spacing: .06em; color: var(--cinema-muted); font-variant-numeric: tabular-nums; }
+.cinema-scene[data-reduced-motion] *, .cinema-scene[data-reduced-motion] { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.cinema-light { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    /* Velo de legibilidad: solo actúa con portadas claras (--cover-l > 0,35). */
+    linear-gradient(oklch(0.08 0.01 280 / calc(max(0, var(--cover-l, 0.3) - 0.35) * 0.9)), oklch(0.08 0.01 280 / calc(max(0, var(--cover-l, 0.3) - 0.35) * 0.9))),
+    /* Viñeta y haz de luz diagonal con el color de la portada (estáticos). */
+    radial-gradient(ellipse 85% 80% at 50% 45%, transparent 55%, oklch(0.05 0.01 280 / 0.55) 100%),
+    linear-gradient(118deg, transparent 32%, oklch(0.72 calc(var(--cinema-c) * 1.2) var(--cinema-h) / calc(0.08 * var(--cinema-ambient))) 47%, transparent 62%),
+    radial-gradient(ellipse at 12% 36%, oklch(.42 calc(var(--cinema-c) * 1.15) var(--cinema-h) / min(1, calc(var(--cinema-ambient) * 1.1))), transparent 70%), radial-gradient(ellipse at 90% 90%, oklch(.34 calc(var(--cinema-c) * .9) var(--cinema-h2, calc(var(--cinema-h) + 38)) / calc(var(--cinema-ambient) * .9)), transparent 66%), linear-gradient(180deg, #0002, #08080e99);
+  /* Reacción al audio: --energy (0..1) la escribe el bucle compartido; --fx-level es la
+     intensidad (Sutil 1, Inmersiva 1,8). Escala máx. 3 %, sin tocar filtros. */
+  --pulse: calc(var(--energy, 0) * var(--fx-level, 1) / 1.8);
+  opacity: calc(.82 + var(--pulse) * .18); transform: scale(calc(1 + var(--pulse) * .03));
+  transition: opacity 120ms linear, transform 120ms linear;
+}
+.cinema-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: max(24px, env(safe-area-inset-top)) 40px 18px; }
+.cinema-wordmark { display: flex; align-items: baseline; gap: 12px; font-family: var(--font-display); font-size: 23px; font-weight: 650; letter-spacing: -.035em; }
+.cinema-wordmark span { font-size: 12px; letter-spacing: .02em; color: var(--cinema-muted); font-weight: 400; }
+.cinema-modes { display: flex; gap: 4px; padding: 4px; border-radius: 999px; }
+.cinema-modes button { position: relative; padding: 8px 22px; border-radius: 999px; font-size: 13px; color: var(--cinema-muted); transition: color var(--cinema-quick); }
+.cinema-modes button[aria-selected='true'] { color: #f9f6f3; }
+/* Indicador del modo activo: un solo elemento que Motion desliza (layoutId) entre opciones. */
+.cinema-mode-pill { position: absolute; inset: 0; border-radius: 999px; background: #ffffff18; box-shadow: inset 0 1px 0 #ffffff14; }
+/* Cambio Portada ↔ Letras: transición cinematográfica con desenfoque y elevación.
+   Las dos vistas siguen montadas (se ocultan con hidden) para conservar el estado de letras. */
+.cinema-scene[data-transitions] .cinema-cover-view:not([hidden]) { animation: cinema-cover-enter 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cinema-scene[data-transitions] .cinema-lyrics-view:not([hidden]) { animation: cinema-lyrics-enter 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes cinema-cover-enter {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); filter: blur(10px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes cinema-lyrics-enter {
+  from { opacity: 0; transform: translateY(20px) scale(0.985); filter: blur(12px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.cinema-tools { display: flex; justify-content: end; gap: 5px; }
+/* Forma, fondo hover, pulsación y foco vienen de .nz-ctl (index.css); aquí solo tamaño y tono. */
+.cinema-icon { width: 42px; height: 42px; color: var(--cinema-muted); }
+.cinema-icon:hover, .cinema-icon[aria-pressed='true'], .cinema-icon[aria-expanded='true'] { color: #fff; }
+.cinema-icon[aria-pressed='true'], .cinema-icon[aria-expanded='true'] { background: var(--chip-strong); }
+.cinema button:disabled { opacity: .4; cursor: default; }
+.cinema-stage { min-height: 0; position: relative; padding: 12px max(6vw, 28px) 28px; }
+.cinema-cover-view { height: 100%; max-width: 1320px; margin: auto; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: clamp(40px, 7vw, 110px); }
+.cinema-art-stage { position: relative; width: min(100%, calc(58dvh * var(--cinema-art-scale, 1))); justify-self: center; }
+/* Halo de profundidad detrás de la portada: estático salvo la energía del audio. */
+.cinema-art-stage::before { content: ''; position: absolute; inset: 6%; z-index: -1; border-radius: 30%; pointer-events: none;
+  background: radial-gradient(closest-side, oklch(.62 calc(var(--cinema-c) * 2.2) var(--cinema-h) / .55), transparent);
+  opacity: calc(.35 * min(1, var(--fx-level, 1)) + var(--energy, 0) * .3 * var(--fx-level, 1) / 1.8); transform: scale(1.18); transition: opacity 160ms linear; }
+.cinema-scene[data-transitions] .cinema-art-stage { animation: nz-art-in 520ms var(--cinema-ease) both; }
+/* Metadatos: entrada escalonada con Motion (Cinema.tsx, lib/motion.ts · stagger). */
+.cinema-eyebrow { margin-bottom: 14px; font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase;
+  color: oklch(.86 calc(var(--cinema-c) * 1.6) var(--cinema-h)); text-shadow: 0 0 18px oklch(.7 calc(var(--cinema-c) * 2) var(--cinema-h) / .5); }
+/* Fundido cruzado de portadas (~420 ms): dos capas en la misma celda; la saliente
+   retrocede y se apaga, la entrante aparece. Solo opacity/transform. */
+.cinema-art-stack { display: grid; place-items: center; }
+.cinema-art-layer { grid-area: 1 / 1; min-width: 0; width: 100%; }
+.cinema-art-layer[data-leaving] { pointer-events: none; }
+/* Cambio con sentido: «siguiente» entra desde la derecha y la anterior se va a la izquierda,
+   girando levemente como una tarjeta que pasa; «anterior» al revés. La saliente queda
+   detrás y se aparta encogiéndose; la entrante llega con un leve desenfoque que se aclara. */
+.cinema-art-stack { --dx: 1; perspective: 1400px; }
+.cinema-art-stack[data-dir='prev'] { --dx: -1; }
+.cinema-art-layer { z-index: 1; }
+.cinema-art-layer[data-leaving] { z-index: 0; }
+.cinema-scene[data-transitions] .cinema-art-layer:not([data-leaving]) { animation: cinema-art-enter 640ms cubic-bezier(.22, .9, .24, 1) both; }
+.cinema-scene[data-transitions] .cinema-art-layer[data-leaving] { animation: cinema-art-leave 560ms cubic-bezier(.5, 0, .75, .4) both; }
+@keyframes cinema-art-enter {
+  from { opacity: 0; transform: translateX(calc(var(--dx) * 14%)) rotateY(calc(var(--dx) * -14deg)) scale(.9); filter: blur(10px); }
+  55% { opacity: 1; filter: blur(0); }
+  to { opacity: 1; transform: none; filter: none; } }
+@keyframes cinema-art-leave {
+  from { opacity: 1; transform: none; filter: none; }
+  to { opacity: 0; transform: translateX(calc(var(--dx) * -18%)) rotateY(calc(var(--dx) * 12deg)) scale(.82); filter: blur(6px) brightness(.6); } }
+/* Inclinación ≤ 3°: perspectiva estática, solo transform; vuelve a 0 al salir. */
+.cinema-tilt { perspective: 1200px; }
+.cinema-tilt > * { transition: transform 600ms var(--cinema-ease); }
+.cinema-tilt[data-tilt] > * { transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
+/* El marco sigue la forma REAL de la portada (cuadrada, horizontal o vertical): sin franjas
+   vacías dentro del borde. Cabe en el escenario por ancho y por alto. */
+.cinema-art { display: block; margin-inline: auto; height: auto !important; max-width: 100%;
+  /* Ancho = el mayor que cabe respetando la proporción (--ar) y el alto disponible. */
+  width: min(100%, calc(58dvh * var(--cinema-art-scale, 1) * var(--ar, 1))) !important;
+  aspect-ratio: var(--ar, 1); object-fit: cover; border-radius: 14px;
+  /* Atmosphere: sombra ambiental del color de la portada + filo luminoso muy suave. */
+  outline: 1px solid oklch(1 0 0 / .14); outline-offset: -1px;
+  box-shadow: 0 40px 90px -30px oklch(.08 .01 280 / .85), 0 18px 60px -20px oklch(.55 calc(var(--cinema-c) * 2.4) var(--cinema-h) / calc(.45 + var(--cinema-ambient) * .3)), 0 0 0 1px oklch(.85 calc(var(--cinema-c) * 1.2) var(--cinema-h) / .12); }
+/* Flotación: recorrido de 6 px en 18 s. Parte del reposo y conserva la fase al
+   pausar o cargar; añadir/quitar la animación al sonar provocaba un salto de 3 px. */
+.cinema-scene[data-drift] .cinema-art-stage > .cinema-tilt { animation: cinema-float 18s ease-in-out infinite; }
+.cinema-scene[data-drift]:not([data-playing]) .cinema-art-stage > .cinema-tilt { animation-play-state: paused; }
+@keyframes cinema-float {
+  from, to { transform: none; }
+  25% { transform: translate3d(0, -3px, 0); }
+  75% { transform: translate3d(0, 3px, 0); }
+}
+.cinema-art-empty { width: 100% !important; aspect-ratio: 1; display: grid; place-items: center; color: #c1b9b0; background: linear-gradient(145deg, #36333f, #191922); }
+.cinema-art > svg { width: 26%; height: auto; }
+.cinema-metadata { min-width: 0; max-height: 100%; overflow: auto; padding: 12px 4px; scrollbar-width: thin; }
+.cinema-metadata h1 { font-family: var(--font-display); font-size: clamp(30px, 4.1vw, 64px); line-height: 1.08; font-weight: 550; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 24px #0005; }
+.cinema-artist { margin-top: 24px; color: #dfdbd7; font-size: clamp(18px, 1.8vw, 25px); line-height: 1.4; overflow-wrap: anywhere; }
+.cinema-album { margin-top: 8px; font-size: 14px; color: var(--cinema-muted); overflow-wrap: anywhere; }
+.cinema-chrome { transition: opacity var(--cinema-standard), visibility var(--cinema-standard), transform var(--cinema-standard) var(--cinema-ease); }
+.cinema-scene[data-controls-visible='false'] .cinema-chrome { opacity: 0; visibility: hidden; pointer-events: none; }
+/* La interfaz se retira hacia su borde (8 px) y vuelve; sin movimiento con transiciones off. */
+.cinema-scene[data-transitions][data-controls-visible='false'] .cinema-header { transform: translateY(-8px); }
+.cinema-scene[data-transitions][data-controls-visible='false'] .cinema-footer { transform: translateY(8px); }
+/* Dock flotante: cristal tintado con el color de la portada, sin backdrop-filter (el fondo
+   ya está desenfocado). Mismo material que el selector de vistas. */
+.cinema-footer, .cinema-modes {
+  background: linear-gradient(180deg, oklch(0.26 calc(var(--cinema-c) * 0.7) var(--cinema-h) / 0.4), oklch(0.12 0.012 var(--cinema-h) / 0.58));
+  border: 1px solid #ffffff17;
+  box-shadow: inset 0 1px 0 #ffffff14, 0 26px 60px -30px #000d;
+}
+.cinema-footer { width: min(calc(100% - 48px), 1160px); justify-self: center; margin-bottom: max(20px, env(safe-area-inset-bottom)); padding: 14px 26px 12px; border-radius: 26px; }
+.cinema-progress { display: flex; gap: 16px; align-items: center; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--cinema-muted); }
+.cinema-progress > span { min-width: 36px; }
+.cinema-progress > span:last-child { text-align: right; }
+.cinema-transport { display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: center; margin-top: 14px; }
+.cinema-playback { display: flex; align-items: center; gap: 17px; }
+/* Halo, pulsación y foco vienen de .nz-ctl-primary; aquí tamaño y colores fijos (Cine siempre es oscuro). */
+.cinema-play { width: 58px; height: 58px; background: #f3f0ed; color: #19171b; }
+.cinema-play:hover:not(:disabled) { background: #fff; }
+.cinema-volume { justify-self: end; display: flex; align-items: center; gap: 5px; }
+.cinema-volume .cinema-volume-slider { width: 128px; }
+.cinema-rate select { width: 78px; background: #ffffff08; border-radius: 8px; padding: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cinema select option { background: #1d1c24; }
+.cinema-lyrics-view { height: 100%; min-height: 0; max-width: 1360px; margin: auto; display: grid; grid-template-columns: minmax(280px, .44fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 84px); }
+.cinema-lyrics-context { align-self: center; min-width: 0; }
+.cinema-small-art { width: min(100%, clamp(260px, 28vw, 400px)) !important; max-width: min(100%, clamp(260px, 28vw, 400px)) !important; height: auto !important; max-height: clamp(260px, 28vw, 400px) !important; aspect-ratio: 1; object-fit: cover; margin-bottom: 24px; border-radius: 20px; box-shadow: 0 28px 70px -18px oklch(0.12 calc(var(--cinema-c) * 1.8) var(--cinema-h) / 0.75), 0 10px 30px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px oklch(1 0 0 / 0.16); transition: transform 320ms var(--cinema-ease); }
+.cinema-scene[data-transitions] .cinema-small-art { animation: nz-art-in var(--cinema-standard) var(--cinema-ease) both; }
+.cinema-lyrics-context h2 { font-size: clamp(24px, 2.4vw, 36px); font-weight: 700; line-height: 1.22; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 20px #0008; }
+.cinema-lyrics-context p { color: var(--cinema-muted); margin-top: 8px; font-size: 15px; }
+.cinema-lyrics-wide { grid-template-columns: minmax(140px, .3fr) minmax(0, 1fr); }
+.cinema-lyrics { height: 100%; min-height: 0; gap: 10px; }
+/* Letras: fundido suave y profundo en los bordes para una lectura cinematográfica fluida */
+.cinema-lyrics-text { flex: 1; min-height: 0; max-height: none; padding-block: 12vh; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%); }
+/* Espaciadores dentro del contenido desplazable para centrar cómodamente la línea activa */
+.cinema-lyrics-text[data-synced] { padding-block: 0; }
+.cinema-lyrics-text[data-synced]::before, .cinema-lyrics-text[data-synced]::after { content: ''; display: block; height: 46%; pointer-events: none; }
+/* Legibilidad, profundidad de campo y micro-animación en cada línea */
+.cinema .cinema-lyric-line { font-weight: 650; letter-spacing: -.024em; padding: .42em 14px; border-radius: 12px; overflow-wrap: anywhere; color: #ded9d4; opacity: var(--line-o, .68);
+  text-shadow: 0 2px 16px #00000075; transform-origin: var(--lyric-origin, left) center;
+  transition: color 240ms ease, opacity 260ms ease, transform 340ms var(--cinema-ease), filter 300ms ease, background 180ms ease;
+  filter: blur(calc(var(--distance, 1) * 0.4px)); }
+/* En Cine la línea activa resplandece con presencia, escala e iluminación orgánica del tema */
+.cinema .cinema-lyric-line[aria-current='true'] { background: transparent; opacity: 1 !important; color: #ffffff !important; font-weight: 850; filter: none !important;
+  text-shadow: 0 0 32px rgba(255, 255, 255, 0.45), 0 2px 14px rgba(0, 0, 0, 0.75), 0 0 46px oklch(.76 calc(var(--cinema-c) * 2.6) var(--cinema-h) / calc(.42 * min(1, var(--fx-level, 1)) + .16)); }
+.cinema .cinema-scene[data-transitions] .cinema-lyric-line[aria-current='true'] { transform: scale(calc(1 + .048 * min(1, var(--fx-level, 1)))); }
+.cinema .cinema-lyric-line:not([aria-current='true']):hover { background: #ffffff0e; opacity: .95 !important; color: #fff; filter: blur(0px); transform: translateX(4px) scale(1.01); cursor: pointer; }
+.cinema-lyrics textarea { max-height: 24dvh; }
+.cinema-empty { align-self: center; font-size: 18px; color: var(--cinema-muted); }
+.cinema-settings { position: absolute; z-index: 5; top: 82px; bottom: 28px; right: 28px; width: min(350px, calc(100% - 32px)); padding: 22px; background: #17171ff7; border: 1px solid #ffffff25; border-radius: 14px; overflow-y: auto; box-shadow: 0 24px 64px #0008; scrollbar-width: thin; }
+.cinema-settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.cinema-settings-heading h2 { font-size: 20px; font-weight: 550; letter-spacing: -.02em; }
+.cinema-settings-heading .cinema-icon { width: 32px; height: 32px; }
+.cinema-preference-group { display: grid; gap: 17px; border-top: 1px solid #ffffff20; padding-block: 20px; }
+.cinema-preference-group legend { padding-right: 12px; font-size: 12px; color: #d6d1cc; }
+.cinema-preference-group label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.cinema-preference-group label > input[type='range'], .cinema-preference-group label > small { grid-column: 1 / -1; }
+.cinema-preference-group label > span { color: var(--cinema-muted); font-variant-numeric: tabular-nums; }
+.cinema-preference-group input[type='range'] { width: 100%; accent-color: #ddd0c4; }
+.cinema-preference-group select, .cinema-preference-group input[type='number'] { min-width: 0; max-width: 154px; border: 1px solid #ffffff25; border-radius: 6px; padding: 7px 8px; background: #ffffff08; }
+.cinema-preference-group input[type='number'] { width: 64px; }
+.cinema-preference-group input[type='checkbox'] { accent-color: #ddd0c4; }
+.cinema-preference-group label.cinema-check { display: flex; gap: 9px; }
+.cinema-preference-group small { font-size: 11px; line-height: 1.5; color: var(--cinema-muted); }
+.cinema-visualizer-toggle { display: flex; align-items: center; gap: 10px; font-size: 12px; text-align: left; padding-block: 6px; }
+.cinema-visualizer-toggle span { flex: 1; }
+.cinema-notice { font-size: 12px; line-height: 1.5; color: #e8c4a3; margin-block: 8px; }
+/* Visualizador integrado: «suelo» de luz con el color de la portada, fundido hacia arriba
+   con una máscara; su intensidad sigue a Sutil/Inmersiva. */
+.cinema-visualizer { position: absolute; inset: auto 0 0; width: 100%; height: 34%; z-index: -1; pointer-events: none;
+  color: oklch(0.84 calc(var(--cinema-c) * 2.2) var(--cinema-h));
+  opacity: calc(0.12 + 0.08 * var(--fx-level, 1));
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 92%); mask-image: linear-gradient(to top, #000 10%, transparent 92%); }
+.cinema [hidden] { display: none !important; }
+
+@media (max-width: 767px) {
+  .cinema-header { padding: max(16px, env(safe-area-inset-top)) 16px 12px; gap: 8px; grid-template-columns: 1fr auto; }
+  .cinema-wordmark { display: none; }
+  .cinema-modes { justify-self: start; }
+  .cinema-modes button { padding: 8px 17px; }
+  .cinema-tools { gap: 0; }
+  .cinema-tools .cinema-icon { width: 36px; height: 40px; }
+  .cinema-stage { padding: 8px 24px 18px; }
+  .cinema-cover-view { display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .cinema-art-stage { width: min(78vw, calc(38dvh * var(--cinema-art-scale, 1))); flex-shrink: 0; }
+  .cinema-metadata { text-align: center; padding: 0 3px; max-width: 100%; }
+  .cinema-metadata h1 { font-size: clamp(24px, 7vw, 36px); line-height: 1.14; }
+  .cinema-artist { margin-top: 10px; font-size: 17px; }
+  .cinema-album { font-size: 12px; margin-top: 6px; }
+  .cinema-tech { display: none; }
+  .cinema-footer { width: calc(100% - 24px); padding: 12px 14px 10px; margin-bottom: max(12px, env(safe-area-inset-bottom)); border-radius: 22px; }
+  .cinema-progress { gap: 9px; }
+  .cinema-transport { gap: 4px; margin-top: 12px; grid-template-columns: 50px minmax(0, 1fr) 42px; }
+  .cinema-playback { justify-content: center; gap: 6px; }
+  .cinema-playback .cinema-icon { width: 33px; height: 42px; }
+  .cinema-playback .cinema-secondary { width: 26px; }
+  .cinema-play { width: 48px; height: 48px; }
+  .cinema-rate select { width: 54px; padding: 8px 1px; font-size: 11px; }
+  .cinema-volume .cinema-volume-slider { display: none; }
+  .cinema-lyrics-view, .cinema-lyrics-wide { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  .cinema-lyrics-context { position: relative; padding-left: 0; align-self: start; }
+  .cinema-lyrics-context:has(.cinema-small-art) { padding-left: 64px; min-height: 52px; }
+  .cinema-small-art { position: absolute; top: 0; left: 0; width: 48px !important; margin: 0; border-radius: 5px; }
+  .cinema-lyrics-context h2 { font-size: 15px; line-height: 1.3; }
+  .cinema-lyrics-context p { font-size: 12px; margin-top: 3px; }
+  .cinema-lyrics-context .cinema-album { display: none; }
+  .cinema-lyrics-text { font-size: min(8.8vw, 1em); padding-block: 12vh; }
+  .cinema-settings { top: 76px; bottom: 16px; right: 16px; padding: 20px; }
+}
+/* Tableta vertical: apilar portada y texto como en móvil, con más aire. */
+@media (min-width: 768px) and (max-width: 1100px) and (orientation: portrait) {
+  .cinema-cover-view { display: flex; flex-direction: column; justify-content: center; gap: clamp(28px, 4vh, 48px); }
+  .cinema-art-stage { width: min(72vw, calc(40dvh * var(--cinema-art-scale, 1))); flex-shrink: 0; }
+  .cinema-metadata { text-align: center; max-width: 620px; padding-inline: 8px; }
+  .cinema-metadata h1 { font-size: clamp(32px, 5.4vw, 52px); }
+  .cinema-artist { margin-top: 14px; }
+  .cinema-meta-col .cinema-upnext { margin-inline: auto; }
+  .cinema-lyrics-view { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 20px; }
+  .cinema-lyrics-context { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-items: center; align-self: start; }
+  .cinema-small-art { width: 96px !important; margin: 0; grid-row: span 3; }
+  .cinema-lyrics-context h2, .cinema-lyrics-context p { grid-column: 2; margin-top: 4px; }
+}
+@media (max-height: 540px) and (min-width: 768px) {
+  .cinema-header { padding-top: 12px; padding-bottom: 8px; }
+  .cinema-stage { padding-block: 4px 12px; }
+  .cinema-art-stage { width: min(100%, calc(52dvh * var(--cinema-art-scale, 1))); }
+  .cinema-metadata h1 { font-size: 32px; }
+  .cinema-footer { padding-block: 8px 6px; margin-bottom: 10px; }
+  .cinema-play { width: 44px; height: 44px; }
+  .cinema-transport { margin-top: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema *, .cinema-scene { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---------------------------------------------------------------------------
+   Atmosphere · Immersive. Dos bandas aurora con el tono de la portada (y uno
+   complementario) detrás de todo. Coste: gradientes estáticos en dos capas que solo
+   se trasladan (transform) con deriva lenta; «respiran» con --energy (audio real) a
+   través de la opacidad del contenedor. Sin filtros animados, sin partículas.
+   Intensidad: --fx-level (Sutil 1, Inmersiva 1,8) y --cinema-ambient (preferencia).
+   --------------------------------------------------------------------------- */
+.cinema-aurora { position: absolute; inset: -20%; z-index: -2; pointer-events: none;
+  opacity: calc((.32 + var(--cinema-ambient) * .4) * min(1.25, .55 + var(--fx-level, 1) * .3) + var(--energy, 0) * .12 * var(--fx-level, 1));
+  transition: opacity 160ms linear; }
+.cinema-aurora > span { position: absolute; inset: 0; will-change: transform; }
+.cinema-aurora > span:first-child {
+  background: radial-gradient(42% 30% at 30% 34%, oklch(.6 calc(var(--cinema-c) * 3) var(--cinema-h) / .55), transparent 70%),
+    radial-gradient(60% 18% at 55% 20%, oklch(.68 calc(var(--cinema-c) * 2.4) calc(var(--cinema-h) - 40) / .35), transparent 72%); }
+.cinema-aurora > span:last-child {
+  /* Segundo color real de la portada (o un vecino del principal si no lo hay). */
+  background: radial-gradient(40% 34% at 74% 70%, oklch(.5 calc(var(--cinema-c) * 2.6) var(--cinema-h2, calc(var(--cinema-h) + 50)) / .45), transparent 70%); }
+.cinema-scene[data-drift] .cinema-aurora > span:first-child { animation: cinema-aurora-a 34s ease-in-out infinite alternate; }
+.cinema-scene[data-drift] .cinema-aurora > span:last-child { animation: cinema-aurora-b 46s ease-in-out infinite alternate; }
+.cinema-scene[data-drift]:not([data-playing]) .cinema-aurora > span { animation-play-state: paused; }
+@keyframes cinema-aurora-a { from { transform: translate3d(-4%, -2%, 0) rotate(-4deg); } to { transform: translate3d(5%, 3%, 0) rotate(5deg); } }
+@keyframes cinema-aurora-b { from { transform: translate3d(4%, 2%, 0) scale(1); } to { transform: translate3d(-5%, -3%, 0) scale(1.08); } }
+
+/* ---------------------------------------------------------------------------
+   Cola cinematográfica (CinemaUpNext). Siguiente canción al frente con su portada; las
+   demás asoman detrás en abanico (escala, opacidad y giro decrecientes = profundidad).
+   Solo transform/opacity animados (Motion); desenfoque estático y ligero en las lejanas.
+   Color de la luz = tono de la portada actual (--cinema-h/c).
+   --------------------------------------------------------------------------- */
+.cinema-meta-col { min-width: 0; max-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: clamp(22px, 4vh, 44px); }
+.cinema-meta-col > .cinema-metadata { max-height: none; overflow: visible; }
+.cinema-upnext { --up-light: oklch(0.82 calc(var(--cinema-c) * 1.8) var(--cinema-h)); color: var(--cinema-fg); }
+.cinema-upnext button { border-radius: 14px; }
+.cinema-upnext button:focus-visible { outline: 2px solid #e5d5c8; outline-offset: 3px; }
+.cinema-upnext-immersive { position: relative; display: flex; align-items: center; gap: 22px; max-width: 620px; padding: 16px 22px 16px 16px; border-radius: 24px;
+  background: linear-gradient(120deg, oklch(0.3 calc(var(--cinema-c) * 0.8) var(--cinema-h) / 0.32), oklch(0.12 0.01 var(--cinema-h) / 0.18) 70%);
+  box-shadow: inset 0 1px 0 #ffffff14, 0 30px 60px -40px oklch(0.05 0 0 / 0.9); }
+/* Halo del color de la portada detrás de la tarjeta siguiente. */
+.cinema-upnext-immersive::before { content: ''; position: absolute; left: 6px; top: 50%; width: 150px; height: 120px; translate: 0 -50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, oklch(0.6 calc(var(--cinema-c) * 2.4) var(--cinema-h) / 0.35), transparent); }
+.cinema-upnext-stack { position: relative; height: 112px; flex-shrink: 0; }
+.cinema-upnext-card { position: absolute; left: 0; top: 0; width: 112px; height: 112px; padding: 0; transform-origin: 30% 70%; }
+.cinema-upnext-card .cinema-upnext-art { width: 112px !important; height: 112px !important; border-radius: 14px; object-fit: cover; outline: 1px solid #ffffff1f; outline-offset: -1px; }
+.cinema-upnext-card-front .cinema-upnext-art { box-shadow: 0 18px 40px -18px oklch(0.05 0 0 / 0.85), 0 0 0 1px oklch(0.85 calc(var(--cinema-c) * 1.4) var(--cinema-h) / 0.18); }
+.cinema-upnext-card-far .cinema-upnext-art { filter: blur(0.8px) saturate(0.85); }
+/* Las de detrás: sombra lateral suave que separa cada capa (estática, sin animar). */
+.cinema-upnext-card:not(.cinema-upnext-card-front) .cinema-upnext-art { box-shadow: -10px 0 18px -10px oklch(0 0 0 / 0.7); }
+.cinema-upnext-card:not(.cinema-upnext-card-front) { pointer-events: none; }
+.cinema-upnext-art-empty { display: block; border-radius: 14px; background: linear-gradient(145deg, #34313b, #18171d); }
+.cinema-upnext-badge { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px;
+  color: #111; background: var(--up-light); box-shadow: 0 4px 12px oklch(0 0 0 / 0.5); }
+.cinema-upnext-copy { min-width: 0; flex: 1; }
+.cinema-upnext-text { min-width: 0; text-align: left; }
+.cinema-upnext-label { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 650; letter-spacing: 0.2em; text-transform: uppercase; color: var(--up-light); }
+.cinema-upnext-title { margin-top: 7px; font-family: var(--font-display); font-size: clamp(16px, 1.4vw, 21px); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.cinema-upnext-sub { margin-top: 4px; font-size: 13px; color: var(--cinema-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cinema-upnext-sub span { color: #a9a4a0; }
+/* Compacta (Letras, móvil o preferencia): una fila discreta. */
+.cinema-upnext-compact { display: flex; align-items: center; gap: 12px; max-width: 420px; padding: 8px 10px 8px 8px; border-radius: 18px;
+  background: oklch(0.2 calc(var(--cinema-c) * 0.6) var(--cinema-h) / 0.32); box-shadow: inset 0 1px 0 #ffffff12; }
+.cinema-upnext-front { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; padding: 0; text-align: left; }
+.cinema-upnext-front:disabled { cursor: default; opacity: 1 !important; }
+.cinema-upnext-front-art { position: relative; flex-shrink: 0; display: block; }
+.cinema-upnext-compact .cinema-upnext-art { border-radius: 9px; object-fit: cover; }
+.cinema-upnext-compact .cinema-upnext-title { margin-top: 3px; font-size: 14px; -webkit-line-clamp: 1; }
+.cinema-upnext-compact .cinema-upnext-sub { font-size: 12px; margin-top: 1px; }
+.cinema-upnext-compact .cinema-upnext-label { font-size: 9.5px; letter-spacing: 0.16em; }
+.cinema-upnext-compact .cinema-upnext-badge { width: 20px; height: 20px; right: -5px; bottom: -5px; }
+.cinema-upnext-mini { display: flex; flex-shrink: 0; padding-right: 2px; }
+.cinema-upnext-mini li { position: relative; margin-left: -9px; }
+.cinema-upnext-mini li:first-child { margin-left: 0; }
+.cinema-upnext-mini button { display: block; padding: 0; border-radius: 7px; }
+.cinema-upnext-mini .cinema-upnext-art { border-radius: 7px; outline: 2px solid oklch(0.14 0.01 var(--cinema-h)); }
+.cinema-upnext-state { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 13px; color: var(--cinema-muted); border-radius: 999px; background: oklch(0.2 0.01 var(--cinema-h) / 0.35); }
+.cinema-upnext-lyrics { margin-top: 22px; }
+.cinema-upnext-lyrics .cinema-upnext-compact { max-width: 100%; }
+[data-theme='contrast'] .cinema-upnext-immersive, [data-theme='contrast'] .cinema-upnext-compact { background: #000; box-shadow: inset 0 0 0 1px #ffffff99; }
+@media (max-width: 767px) {
+  .cinema-meta-col { gap: 16px; }
+  .cinema-meta-col .cinema-upnext-compact { width: 100%; max-width: 440px; margin-inline: auto; }
+}
+
+/* ---------------------------------------------------------------------------
+   Respiración con el sonido: --energy (0..1, audio real, sin React) hace que el fondo
+   entero se expanda y se ilumine con cada golpe. Solo transform/opacity; con movimiento
+   reducido o intensidad «Desactivada» no hay --energy y todo queda quieto.
+   --------------------------------------------------------------------------- */
+.cinema-scene[data-reacting] .cinema-backdrop-stack > * { transform: scale(calc(1 + var(--energy, 0) * .12 * var(--fx-level, 1))); transition: transform 140ms ease-out; }
+.cinema-scene[data-reacting] .cinema-light { transform: scale(calc(1 + var(--energy, 0) * .1 * min(1.5, var(--fx-level, 1)))); opacity: calc(.7 + var(--energy, 0) * .5); }
+.cinema-scene[data-reacting] .cinema-aurora { opacity: calc((.32 + var(--cinema-ambient) * .4) * min(1.25, .55 + var(--fx-level, 1) * .3) + var(--energy, 0) * .4 * var(--fx-level, 1)); }
+.cinema-scene[data-reacting] .cinema-aurora > span { scale: calc(1 + var(--energy, 0) * .1); transition: scale 160ms ease-out; }
+/* Pausa: la música se detiene y la escena se apaga; portadas atenuadas, fondo más oscuro. */
+.cinema-art, .cinema-small-art, .cinema-upnext-art { transition: filter 600ms var(--cinema-ease), opacity 600ms var(--cinema-ease); }
+.cinema-scene[data-paused] :is(.cinema-art, .cinema-small-art, .cinema-upnext-art) { filter: brightness(.55) saturate(.6); }
+.cinema-backdrop-stack, .cinema-aurora { transition: opacity 600ms var(--cinema-ease); }
+.cinema-scene[data-paused] .cinema-backdrop-stack { opacity: .55; }
+.cinema-scene[data-paused] .cinema-aurora { opacity: .25; }
+
+/* Velo del cambio de canción: oscurece y se disipa (~0,9 s). */
+.cinema-swap-fade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: #05050a; opacity: 0; }
+.cinema-scene[data-transitions] .cinema-swap-fade { animation: cinema-swap 900ms var(--cinema-ease) both; }
+@keyframes cinema-swap { from { opacity: .7; } to { opacity: 0; } }
+/* Pausa/reanudación: las capas de luz también se funden (no solo las portadas). */
+.cinema-light { transition: opacity 600ms var(--cinema-ease), transform 160ms linear; }
+.cinema-scene[data-paused] .cinema-light { opacity: .45; }
+
+/* ---------------------------------------------------------------------------
+   «Boom»: cada golpe de bajo (--energy, audio real) hace latir la portada y lanza un
+   destello radial del color de la portada que se expande desde el centro. Ataque rápido
+   (lo da --energy) y vuelta suave. Solo transform/opacity.
+   --------------------------------------------------------------------------- */
+.cinema-thump { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(60% 60% at 32% 50%, oklch(.78 calc(var(--cinema-c) * 2.6) var(--cinema-h) / .7), transparent 70%); }
+.cinema-scene[data-reacting] .cinema-thump {
+  opacity: calc(var(--energy, 0) * .75 * min(1.4, var(--fx-level, 1)));
+  transform: scale(calc(.9 + var(--energy, 0) * .25)); transition: opacity 70ms linear, transform 90ms ease-out; }
+.cinema-scene[data-reacting] .cinema-art-stage { scale: calc(1 + var(--energy, 0) * .06 * min(1.5, var(--fx-level, 1))); transition: scale 70ms ease-out; }
+.cinema-scene[data-reacting] .cinema-art-stage::before { opacity: calc(.35 + var(--energy, 0) * .65 * var(--fx-level, 1)); }
+
+/* ---------------------------------------------------------------------------
+   Reacción musical discreta (Atmosphere):
+   - Graves (--energy): el fondo y la aurora se expanden; la portada late.
+   - Agudos (--treble): ráfagas finas de brillo sobre la luz ambiental.
+   - Golpe (data-beat a/b): una onda de presión sale de la portada y se desvanece.
+   - Partículas (canvas): polvo de luz que se acelera con el ritmo.
+   Todo con opacidades bajas para acompañar, no para llamar la atención.
+   --------------------------------------------------------------------------- */
+.cinema-particles { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; opacity: .85; }
+.cinema-scene[data-reacting] .cinema-light::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(70% 55% at 62% 28%, oklch(.88 calc(var(--cinema-c) * 1.6) var(--cinema-h2, var(--cinema-h)) / .35), transparent 70%);
+  opacity: calc(var(--treble, 0) * 1.6); transition: opacity 80ms linear; }
+.cinema-shock { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.cinema-shock > span { position: absolute; left: 30%; top: 50%; width: 46vmin; height: 46vmin; margin: -23vmin 0 0 -23vmin; border-radius: 50%; opacity: 0;
+  box-shadow: 0 0 0 3px oklch(.88 calc(var(--cinema-c) * 1.8) var(--cinema-h) / .6), 0 0 40px 6px oklch(.75 calc(var(--cinema-c) * 2.2) var(--cinema-h) / .35), 0 0 70px 12px oklch(.7 calc(var(--cinema-c) * 2) var(--cinema-h) / .25) inset; }
+.cinema-scene[data-reacting][data-beat='a'] .cinema-shock > span:first-child,
+.cinema-scene[data-reacting][data-beat='b'] .cinema-shock > span:last-child { animation: cinema-shock 1.1s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes cinema-shock { from { opacity: calc(.85 * min(1.3, var(--fx-level, 1))); transform: scale(.8); } to { opacity: 0; transform: scale(2.6); } }
+/* La interfaz responde casi imperceptiblemente en los picos. */
+.cinema-scene[data-reacting] .cinema-metadata h1 { scale: calc(1 + var(--energy, 0) * .008); transition: scale 90ms ease-out; transform-origin: left center; }
+@media (max-width: 767px) { .cinema-shock > span { left: 50%; top: 32%; } }
+
+/* --- «A continuación» refinado ---
+   Fondo: la portada de la próxima canción, muy desenfocada (anticipa su color). Cuenta atrás,
+   «Luego: …» con las siguientes, botón ▶▶ al pasar sobre la portada y un leve realce. */
+.cinema-upnext-immersive { overflow: hidden; isolation: isolate; transition: transform var(--cinema-standard) var(--cinema-ease), box-shadow var(--cinema-standard); }
+.cinema-upnext-immersive:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 #ffffff1f, 0 30px 70px -36px oklch(0.05 0 0 / 0.95); }
+.cinema-upnext-bg { position: absolute; inset: -30%; z-index: -2; pointer-events: none; }
+.cinema-upnext-bg .cinema-upnext-art { width: 100% !important; height: 100% !important; object-fit: cover; filter: blur(34px) saturate(1.4) brightness(.55); opacity: .7; border-radius: 0; outline: 0; box-shadow: none; }
+.cinema-upnext-immersive::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(100deg, oklch(.1 .01 280 / .25), oklch(.1 .01 280 / .55)); box-shadow: inset 0 0 0 1px #ffffff14; }
+.cinema-upnext-play { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px; color: #fff; background: oklch(0 0 0 / .45); opacity: 0; transition: opacity var(--cinema-quick); }
+.cinema-upnext-card-front:hover .cinema-upnext-play, .cinema-upnext-card-front:focus-visible .cinema-upnext-play { opacity: 1; }
+.cinema-upnext-count { margin-left: 10px; padding: 2px 8px; border-radius: 999px; font-size: 10px; letter-spacing: .06em; text-transform: none; font-variant-numeric: tabular-nums;
+  color: var(--cinema-fg); background: #ffffff14; }
+.cinema-upnext-later { margin-top: 8px; font-size: 12px; color: var(--cinema-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: none) { .cinema-upnext-play { opacity: .9; background: oklch(0 0 0 / .25); } }
+[data-theme='contrast'] .cinema-upnext-bg { display: none; }
+
+/* --- Letras en Cine, refinado ---
+   - El anillo de choque nace de la portada grande: en Letras no existe y cruzaba el texto.
+     Aquí la portada pequeña late con la energía y su halo, sin anillos sobre la lectura.
+   - Cabecera técnica (estado, fuente, «Letra y desfase», «Seguir») discreta en una sola
+     línea; reaparece al pasar el ratón o con los controles visibles.
+   - Portada más presente; en móvil, letras a un tamaño que no parte cada palabra. */
+.cinema-scene[data-mode='lyrics'] .cinema-shock { display: none; }
+.cinema-scene[data-mode='lyrics'] .cinema-thump { opacity: calc(var(--energy, 0) * .35); }
+.cinema-small-art { max-width: min(100%, clamp(200px, 21vw, 290px)); max-height: clamp(200px, 21vw, 290px); border-radius: 14px; margin-bottom: 28px;
+  box-shadow: 0 24px 60px -18px #000a, 0 0 70px -20px oklch(.7 calc(var(--cinema-c, .1) * 2) var(--cinema-h, 30) / .55); }
+.cinema-scene[data-reacting][data-mode='lyrics'] .cinema-small-art { scale: calc(1 + var(--energy, 0) * .035); transform-origin: center; }
+.cinema-lyrics-context h2 { font-size: clamp(22px, 1.9vw, 28px); font-weight: 650; letter-spacing: -.015em; }
+.cinema-lyrics-context .cinema-upnext-lyrics { margin-top: 28px; }
+.cinema .cinema-lyric-line { line-height: inherit; padding-block: .3em; }
+.cinema-lyrics-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cinema-lyrics-status p { margin: 0 !important; font-size: 11px; }
+.cinema-lyrics-toolbar, .cinema-lyrics-status, .cinema-lyrics-tools, .cinema-lyrics > div:has(> button[aria-pressed]) { transition: opacity var(--cinema-standard); }
+.cinema-lyrics-tools { border-top: 0 !important; padding-block: 0 !important; }
+.cinema-scene[data-mode='lyrics'][data-controls-visible='false'] :is(.cinema-lyrics-toolbar, .cinema-lyrics-status, .cinema-lyrics-tools:not([open])) { opacity: 0; }
+.cinema-lyrics:not(:hover) :is(.cinema-lyrics-toolbar, .cinema-lyrics-status, .cinema-lyrics-tools:not([open])) { opacity: .65; }
+@media (max-width: 767px) {
+  .cinema-small-art { max-width: none; max-height: none; border-radius: 6px; }
+  .cinema-scene[data-reacting][data-mode='lyrics'] .cinema-small-art { scale: none; }
+  .cinema-lyrics-context h2 { font-size: 16px; }
+  .cinema-lyrics-text { font-size: min(7vw, 30px) !important; }
+  .cinema .cinema-lyric-line { padding-block: .18em; }
+  .cinema-lyrics-status p + p { display: none; }
+}
+@media (min-width: 768px) and (max-width: 1100px) and (orientation: portrait) {
+  .cinema-small-art { max-width: none; max-height: none; }
+  .cinema-lyrics-context .cinema-upnext-lyrics { display: none; }
+}
+
+/* --- Letras: estado vacío y columna izquierda a escala de pantalla --- */
+.cinema-lyrics-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 24px 16px 8vh; overflow-y: auto; }
+.cinema-lyrics-empty-orb { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; color: oklch(.92 .05 var(--cinema-h, 30));
+  background: radial-gradient(circle at 35% 30%, oklch(.75 calc(var(--cinema-c, .1) * 2.2) var(--cinema-h, 30) / .55), oklch(.3 .05 var(--cinema-h, 30) / .35));
+  box-shadow: 0 0 0 1px #ffffff1f, 0 0 60px -6px oklch(.7 calc(var(--cinema-c, .1) * 2.4) var(--cinema-h, 30) / .6); margin-bottom: 6px; }
+.cinema-scene[data-reacting] .cinema-lyrics-empty-orb { scale: calc(1 + var(--energy, 0) * .08); }
+.cinema-lyrics-empty h3 { font-size: clamp(26px, 2.6vw, 44px); font-weight: 700; letter-spacing: -.025em; line-height: 1.1; text-wrap: balance; }
+.cinema-lyrics-empty > p { max-width: 460px; color: var(--cinema-muted); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+.cinema-lyrics-empty-tools { display: grid; justify-items: center; gap: 14px; margin-top: 8px; width: min(100%, 620px); }
+.cinema-lyrics-empty-tools [role='alert'] { color: var(--cinema-muted) !important; font-size: 12px; padding: 6px 14px; border-radius: 999px; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff14; }
+.cinema-lyrics-empty-tools > div:has(> button) { justify-content: center; gap: 10px; }
+.cinema-lyrics-empty-tools button { font-size: 13px !important; padding: 10px 18px !important; color: var(--cinema-fg) !important; background: #ffffff10; border-color: #ffffff24 !important; transition: background var(--cinema-quick), transform var(--cinema-quick); }
+.cinema-lyrics-empty-tools button:first-child { background: #f3f0ed !important; color: #19171b !important; border-color: transparent !important; font-weight: 600; }
+.cinema-lyrics-empty-tools button:hover:not(:disabled) { transform: translateY(-1px); background: #ffffff1c; }
+.cinema-lyrics-empty-tools button:first-child:hover:not(:disabled) { background: #fff !important; }
+.cinema-lyrics-empty-tools > :is(form, div:has(textarea)) { width: 100%; text-align: left; padding: 14px; border-radius: 14px; background: #121218ed; }
+.cinema-lyrics-skeleton { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding-inline: 8px; }
+.cinema-lyrics-skeleton span { height: .62em; font-size: 48px; border-radius: 999px; background: linear-gradient(90deg, #ffffff10, #ffffff24, #ffffff10); background-size: 200% 100%; animation: cinema-shimmer 1.6s linear infinite; }
+@keyframes cinema-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .cinema-lyrics-skeleton span { animation: none; } }
+@media (min-width: 1101px) {
+  .cinema-lyrics-view { max-width: min(1680px, 92vw); grid-template-columns: minmax(360px, .45fr) minmax(0, 1fr); gap: clamp(48px, 6vw, 104px); }
+  .cinema-small-art { width: min(100%, clamp(340px, 30vw, 480px)) !important; max-width: clamp(340px, 30vw, 480px) !important; max-height: clamp(340px, 30vw, 480px) !important; }
+  .cinema-lyrics-context h2 { font-size: clamp(26px, 2.5vw, 44px); }
+  .cinema-lyrics-context > p:not(.cinema-album) { font-size: clamp(16px, 1.2vw, 22px); }
+  .cinema-lyrics-context .cinema-upnext-lyrics { max-width: clamp(280px, 26vw, 460px); }
+}
+.cinema-lyrics-status:has(+ :is(.cinema-lyrics-empty, .cinema-lyrics-skeleton)) { display: none; }
+
+/* Reacción al audio reducida a las partículas de polvo (decisión del usuario, 2026-10-20):
+   se anulan --energy/--treble en CSS, así el fondo, la aurora, la luz, la portada, el título
+   y las letras quedan quietos. Las partículas leen la energía del analizador (liveEnergy). */
+.cinema-scene { --energy: 0 !important; --treble: 0 !important; }
+
+/* Barra de herramientas / HUD de letras */
+.cinema-lyrics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 10px 32px -8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  position: relative;
+  z-index: 40;
+}
+.cinema-lyrics-toolbar:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.cinema-lyrics-toolbar button { min-height: 32px; color: var(--cinema-fg); }
+.cinema-lyrics-toolbar button[aria-pressed='true'] { background: var(--cinema-fg); color: var(--cinema-bg, #17151c); }
+.cinema-lyrics-tools {
+  position: relative;
+  overflow: visible !important;
+}
+.cinema-lyrics-tools summary {
+  list-style: none !important;
+}
+.cinema-lyrics-tools summary::-webkit-details-marker {
+  display: none !important;
+}
+.cinema-lyrics-tools-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(390px, calc(100vw - 32px));
+  z-index: 100;
+  background: rgba(18, 18, 25, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+.cinema-lyrics-view:has(.cinema-lyrics[data-focus]) { grid-template-columns: minmax(0, 1fr); width: min(100%, 960px); }
+.cinema-lyrics-view:has(.cinema-lyrics[data-focus]) > .cinema-lyrics-context { display: none; }
+.cinema .cinema-lyrics-text { scrollbar-gutter: stable; padding-inline: clamp(12px, 3vw, 36px); }
+.cinema .cinema-lyric-line { text-wrap: pretty; word-break: normal; }
+.cinema .cinema-lyric-line:focus-visible { outline: 2px solid var(--cinema-fg); outline-offset: -2px; }
+.cinema-lyrics-text > p { max-width: 44ch; margin-inline: auto; line-height: 1.8; }
+
+/* --- Letras de Cine, revisión 2026-11-15 -----------------------------------------
+   Menos cromo y más jerarquía: la barra deja de ser una píldora de cristal, el estado
+   es una línea discreta, todas las líneas comparten grosor (la activa ya no provoca
+   saltos de ajuste de línea) y la profundidad se expresa con opacidad y desenfoque. */
+.cinema-lyrics-toolbar, .cinema-lyrics-toolbar:hover { padding: 0 clamp(12px, 3vw, 36px); min-height: 36px; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.cinema-lyrics-meta { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px !important; font-weight: 500; letter-spacing: .02em; color: var(--cinema-muted); }
+.cinema-lyrics-meta + .cinema-lyrics-meta::before { content: '·'; opacity: .6; }
+.cinema-lyrics-live { width: 6px; height: 6px; border-radius: 50%; background: oklch(.8 calc(var(--cinema-c, .1) * 2.4) var(--cinema-h, 30)); box-shadow: 0 0 10px oklch(.8 calc(var(--cinema-c, .1) * 2.4) var(--cinema-h, 30) / .8); }
+.cinema-lyrics-text { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 80%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 80%, transparent 100%); }
+.cinema-lyrics-text[data-synced]::before { height: 38%; }
+.cinema-lyrics-text[data-synced]::after { height: 58%; }
+.cinema .cinema-lyrics-text[data-synced] { scrollbar-color: transparent transparent; }
+.cinema .cinema-lyrics-text[data-synced]:hover { scrollbar-color: #ffffff40 transparent; }
+.cinema .cinema-lyric-line { font-weight: 750; color: #f1ece8; filter: none;
+  transition: color 300ms ease, opacity 420ms ease, transform 520ms var(--cinema-ease), filter 420ms ease, background 180ms ease; }
+.cinema .cinema-lyric-line[aria-current='true'] { font-weight: 750; }
+.cinema .cinema-scene[data-transitions] .cinema-lyric-line[data-distance='2'] { filter: blur(.5px); }
+.cinema .cinema-scene[data-transitions] .cinema-lyric-line[data-distance='3'] { filter: blur(1px); }
+.cinema .cinema-lyric-line:not([aria-current='true']):hover { filter: none; transform: none; }
+/* Pausa instrumental: tres puntos; respiran solo mientras es la línea activa. */
+.nz-lyric-dots { display: inline-flex; align-items: center; gap: .3em; height: 1em; vertical-align: middle; }
+.nz-lyric-dots i { width: .3em; height: .3em; border-radius: 50%; background: currentColor; opacity: .5; }
+.cinema-scene[data-transitions] .cinema-lyric-line[aria-current='true'] .nz-lyric-dots i { animation: cinema-lyric-dot 1.5s ease-in-out infinite; }
+.cinema-scene[data-transitions] .cinema-lyric-line[aria-current='true'] .nz-lyric-dots i:nth-child(2) { animation-delay: .2s; }
+.cinema-scene[data-transitions] .cinema-lyric-line[aria-current='true'] .nz-lyric-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes cinema-lyric-dot { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .cinema-lyric-line .nz-lyric-dots i { animation: none !important; } }
+/* Barra en una sola fila: el estado cede espacio antes de que los botones salten de línea. */
+.cinema-lyrics-toolbar { flex-wrap: nowrap; gap: 8px; }
+.cinema-lyrics-toolbar > div:last-child { flex-wrap: nowrap; flex-shrink: 0; }
+.cinema-lyrics-toolbar .cinema-lyrics-status { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.cinema-lyrics-meta { white-space: nowrap; flex-shrink: 0; }
+.cinema-lyrics-meta + .cinema-lyrics-meta { flex-shrink: 1; min-width: 0; overflow: hidden; }
+/* «Seguir canción» activo es el estado normal: discreto. Solo destaca al perder el seguimiento. */
+.cinema-lyrics-toolbar button.cinema-follow[aria-pressed='true'] { background: #ffffff14; color: var(--cinema-fg); border-color: #ffffff26; }
+/* La línea activa escalada no debe crear desplazamiento horizontal dentro de la letra. */
+.cinema .cinema-lyrics-text { overflow-x: hidden; }
+@media (max-width: 767px) {
+  /* Móvil: opciones y «Solo letras» quedan como iconos (el nombre accesible se conserva). */
+  .cinema-lyrics-toolbar .cinema-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cinema-lyrics-toolbar :is(button, summary):has(> .cinema-tool-label) { width: 36px; min-height: 36px; padding-inline: 0; justify-content: center; }
+  .cinema-lyrics-toolbar { padding-inline: 12px; }
+}
+/* El estado se recorta con puntos suspensivos, nunca a mitad de palabra. */
+.cinema-lyrics-meta + .cinema-lyrics-meta { display: block; text-overflow: ellipsis; }
+.cinema-lyrics-meta + .cinema-lyrics-meta::before { margin-right: 6px; }
+@media (max-width: 767px) {
+  .cinema-lyrics-meta { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cinema-lyrics-meta > * { display: inline-block; vertical-align: middle; margin-right: 6px; }
+}
+/* Resplandor de la línea activa algo más contenido: en frases de varias líneas no forma una caja. */
+.cinema .cinema-lyric-line[aria-current='true'] { text-shadow: 0 0 22px rgba(255, 255, 255, 0.26), 0 2px 14px rgba(0, 0, 0, 0.75), 0 0 46px oklch(.76 calc(var(--cinema-c) * 2.6) var(--cinema-h) / calc(.42 * min(1, var(--fx-level, 1)) + .16)); }
+/* La barra nunca ensancha la columna de letras (el contenido se ajusta al ancho disponible). */
+.cinema-lyrics, .cinema-lyrics-toolbar { min-width: 0; }
+@media (max-width: 767px) { .cinema-lyrics-meta + .cinema-lyrics-meta { display: none; } }

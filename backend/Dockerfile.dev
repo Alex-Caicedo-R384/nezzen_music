@@ -1,0 +1,26 @@
+# Imagen de DESARROLLO del backend (código montado por bind mount, Uvicorn --reload).
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+ARG UID=1000
+ARG GID=1000
+RUN groupadd -g ${GID} nezzen && useradd -m -u ${UID} -g ${GID} nezzen \
+ && python -m venv /opt/venv \
+ && mkdir -p /app /data /secrets \
+ && chown -R nezzen:nezzen /opt/venv /app /data /secrets \
+ && chmod 700 /secrets
+
+WORKDIR /app
+COPY --chown=nezzen:nezzen requirements.txt requirements-dev.txt requirements.lock ./
+USER nezzen
+# Instalación reproducible: rangos en requirements*.txt, versiones exactas en requirements.lock.
+RUN pip install -r requirements-dev.txt -c requirements.lock
+
+EXPOSE 8765
+CMD ["sh", "/app/docker/start-dev.sh"]

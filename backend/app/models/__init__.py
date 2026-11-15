@@ -1,3 +1,3 @@
-from app.models.tables import AppSetting, MusicFolder, Track
+from app.models.tables import Account, AppSetting, AuthSession, DriveFolderNode, Lyrics, MusicFolder, Scan, Track, UserPreference
 
-__all__ = ["AppSetting", "MusicFolder", "Track"]
+__all__ = ["Account", "AppSetting", "AuthSession", "DriveFolderNode", "Lyrics", "MusicFolder", "Scan", "Track", "UserPreference"]

@@ -1,3 +1,6 @@
 -r requirements.txt
 pytest>=8.2
 httpx>=0.27
+
+# Solo pruebas: generar audio sintético para verificar etiquetas sin música real.
+imageio-ffmpeg>=0.6,<1
