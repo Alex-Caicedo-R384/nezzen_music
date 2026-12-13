@@ -220,8 +220,8 @@ export function FilterBar({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Filtro de texto de la TABLA (reduce las filas visibles). Distinto de la búsqueda
- *  global (Ctrl+K), que localiza sin filtrar. */
+/** Búsqueda que reduce la lista visible y se combina con los demás filtros.
+ *  Ctrl+K conserva el modo «Localizar canción» y también ofrece «Filtrar la lista». */
 function TableFilterInput({ grow }: { grow?: boolean }) {
   const q = useLibraryStore((s) => s.filters.q)
   const setFilter = useLibraryStore((s) => s.setFilter)
@@ -237,7 +237,7 @@ function TableFilterInput({ grow }: { grow?: boolean }) {
         type="search"
         value={q}
         onChange={(e) => setFilter('q', e.target.value)}
-        placeholder="Filtrar esta vista…"
+        placeholder="Buscar dentro de esta lista…"
         aria-label="Filtrar la tabla por texto"
         className="nz-field-input min-w-0 flex-1 bg-transparent text-[12.5px] text-fg outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
       />

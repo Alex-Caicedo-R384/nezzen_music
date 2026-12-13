@@ -7,17 +7,19 @@ import { useMotionPolicy } from '../../components/motion/useMotionPolicy'
 import { indicator } from '../../lib/motion'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounced } from '../../hooks/useDebounced'
-import { searchTracks } from '../../lib/api'
+import { fetchTracks, searchTracks } from '../../lib/api'
 import { formatDuration } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import type { Track } from '../../types/api'
 import { TrackArtwork } from '../library/Artwork'
 import { useLibraryStore } from '../library/libraryStore'
+import { filtersToQuery } from '../library/filterQuery'
 import { playFromCollection } from '../player/actions'
 import { EnterScrim, EnterSurface } from '../../components/motion/surfaces'
 
 const PAGE = 30
 const SINGLE_CLICK_DELAY = 350
+type SearchMode = 'locate' | 'filter'
 
 /** Normaliza como el backend (minúsculas, sin diacríticos) conservando el mapa de
  *  posiciones para resaltar sobre el texto original. */
@@ -81,6 +83,7 @@ function SearchState({ icon, title, text, tone }: { icon: React.ReactNode; title
 
 export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open: boolean; onOpenChange: (v: boolean) => void; initial: string; onLocate: () => void }) {
   const [q, setQ] = useState(initial)
+  const [mode, setMode] = useState<SearchMode>('locate')
   const [active, setActive] = useState(0)
   const activeTransition = indicator(useMotionPolicy())
   const listRef = useRef<HTMLDivElement>(null)
@@ -93,35 +96,52 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
   // invalidan la acción pendiente para que no se localice un resultado antiguo.
   useEffect(() => cancelLocate, [q, open, cancelLocate])
   const debounced = useDebounced(q.trim(), 180)
-  const terms = useMemo(() => normalize(debounced).split(/\s+/).filter(Boolean).slice(0, 8), [debounced])
+  const filters = useLibraryStore((s) => s.filters)
+  const setFilter = useLibraryStore((s) => s.setFilter)
+  const filterSearch = [filters.q.trim(), q.trim()].filter(Boolean).join(' ')
+  const filteredDebounced = useDebounced(filterSearch, 180)
+  const activeQuery = mode === 'locate' ? debounced : filteredDebounced
+  const terms = useMemo(() => normalize(activeQuery).split(/\s+/).filter(Boolean).slice(0, 8), [activeQuery])
   const sorting = useLibraryStore((s) => s.table.sorting)
   const requestLocate = useLibraryStore((s) => s.requestLocate)
   const focusTrack = useLibraryStore((s) => s.focusTrack)
-
+  const sort = sorting[0] ?? { id: 'modified_utc', desc: true }
 
   const search = useInfiniteQuery({
-    queryKey: ['global-search', debounced],
-    enabled: open && debounced.length > 0,
+    queryKey: mode === 'locate'
+      ? ['global-search', debounced]
+      : ['filtered-search', filters, filteredDebounced, sort.id, sort.desc],
+    enabled: open && activeQuery.length > 0,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => searchTracks(debounced, pageParam, PAGE, signal),
+    queryFn: ({ pageParam, signal }) => mode === 'locate'
+      ? searchTracks(debounced, pageParam, PAGE, signal)
+      : fetchTracks({
+        ...filtersToQuery({ ...filters, q: filteredDebounced }),
+        offset: pageParam,
+        limit: PAGE,
+        sort: sort.id,
+        order: sort.desc ? 'desc' : 'asc',
+      }, signal),
     getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
     staleTime: 10_000,
   })
   const items = useMemo(() => search.data?.pages.flatMap((p) => p.items) ?? [], [search.data])
   const total = search.data?.pages[0]?.total ?? 0
   // El resultado activo vuelve al primero cuando cambia la búsqueda (sin efectos).
-  const [activeFor, setActiveFor] = useState(debounced)
+  const searchKey = `${mode}:${activeQuery}`
+  const [activeFor, setActiveFor] = useState(searchKey)
   // Resultado destacado (teclado o ratón): su inicio se precarga para que Mayús+Intro o
   // doble clic empiecen al instante.
   const activeId = items[active]?.id
   useEffect(() => { if (activeId) warmTrack(activeId) }, [activeId])
-  if (activeFor !== debounced) {
-    setActiveFor(debounced)
+  if (activeFor !== searchKey) {
+    setActiveFor(searchKey)
     setActive(0)
   }
 
   const locate = (t: Track) => {
     cancelLocate()
+    if (mode === 'filter') setFilter('q', filterSearch)
     onOpenChange(false)
     onLocate()
     focusTrack(t.id)
@@ -130,9 +150,19 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
   const play = (t: Track) => {
     cancelLocate()
     onOpenChange(false)
-    const sort = sorting[0] ?? { id: 'modified_utc', desc: true }
-    // Contexto por defecto: la biblioteca completa en el orden de la tabla.
-    void playFromCollection(t, { sort: sort.id, order: sort.desc ? 'desc' : 'asc' })
+    const collection = mode === 'filter'
+      ? { ...filtersToQuery({ ...filters, q: filterSearch }), sort: sort.id, order: sort.desc ? 'desc' as const : 'asc' as const }
+      : { sort: sort.id, order: sort.desc ? 'desc' as const : 'asc' as const }
+    void playFromCollection(t, collection)
+  }
+
+  const applyFilter = () => {
+    const term = filterSearch.trim()
+    if (!term) return
+    cancelLocate()
+    setFilter('q', term)
+    onLocate()
+    onOpenChange(false)
   }
 
   const move = (delta: number) => {
@@ -158,6 +188,9 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
             if (step) {
               e.preventDefault()
               move(step)
+            } else if (e.key === 'Enter' && mode === 'filter') {
+              e.preventDefault()
+              applyFilter()
             } else if (e.key === 'Enter' && items[active]) {
               e.preventDefault()
               if (e.shiftKey || e.ctrlKey || e.metaKey) play(items[active])
@@ -174,8 +207,8 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar canciones, artistas, álbumes, géneros o archivos…"
-              aria-label="Buscar en toda la biblioteca"
+              placeholder={mode === 'locate' ? 'Buscar canciones, artistas, álbumes, géneros o archivos…' : 'Buscar en la lista con los filtros activos…'}
+              aria-label={mode === 'locate' ? 'Buscar en toda la biblioteca' : 'Buscar canciones con filtros activos'}
               role="combobox"
               aria-expanded={items.length > 0}
               aria-controls="nz-search-results"
@@ -190,6 +223,21 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
               {search.isFetching && <span className="nz-search-scan absolute inset-y-0 w-1/3" />}
             </span>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 sm:px-5" role="group" aria-label="Modo de búsqueda">
+            <div className="flex items-center gap-1 rounded-full border border-line bg-chip p-0.5">
+              <button type="button" aria-pressed={mode === 'locate'} onClick={() => setMode('locate')} className={cn('rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors', mode === 'locate' ? 'bg-accent-soft text-fg' : 'text-muted hover:text-fg')}>
+                Localizar canción
+              </button>
+              <button type="button" aria-pressed={mode === 'filter'} onClick={() => setMode('filter')} className={cn('rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors', mode === 'filter' ? 'bg-accent-soft text-fg' : 'text-muted hover:text-fg')}>
+                Filtrar la lista
+              </button>
+            </div>
+            {mode === 'filter' && activeQuery && (
+              <button type="button" onClick={applyFilter} disabled={search.isPending || total === 0} className="rounded-full bg-accent-soft px-3 py-1.5 text-[11px] font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-50">
+                Ver {total.toLocaleString('es')} en la lista
+              </button>
+            )}
+          </div>
           <div
             ref={listRef}
             id="nz-search-results"
@@ -201,14 +249,16 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
               if (el.scrollTop + el.clientHeight > el.scrollHeight - 200 && search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage()
             }}
           >
-            {!debounced ? (
-              <SearchState icon={<Music2 size={22} />} title="Toda tu biblioteca, a un teclazo" text="Canciones, artistas, álbumes, géneros o nombres de archivo. Un clic localiza la canción en la tabla; doble clic o Mayús+Intro la reproduce." />
+            {!activeQuery ? (
+              mode === 'locate'
+                ? <SearchState icon={<Music2 size={22} />} title="Toda tu biblioteca, a un teclazo" text="Canciones, artistas, álbumes, géneros o nombres de archivo. Un clic localiza la canción en la tabla; doble clic o Mayús+Intro la reproduce." />
+                : <SearchState icon={<Music2 size={22} />} title="Filtra la lista sin perder tus filtros" text="Escribe para buscar dentro de los artistas, álbumes, géneros y demás filtros activos. Pulsa Intro para ver todas las coincidencias en la biblioteca." />
             ) : search.isError ? (
               <SearchState tone="error" icon={<SearchX size={22} />} title="No se pudo buscar" text={(search.error as Error).message} />
             ) : search.isPending ? (
               <div aria-busy className="flex flex-col gap-1 p-1">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3 rounded-2xl px-2.5 py-2"><span className="nz-skel size-11 shrink-0 rounded-xl" /><span className="flex-1 space-y-1.5"><span className="nz-skel block h-3 w-2/5 rounded-full" /><span className="nz-skel block h-2.5 w-1/4 rounded-full" /></span></div>)}<span className="sr-only">Buscando…</span></div>
             ) : !items.length ? (
-              <SearchState icon={<SearchX size={22} />} title={`Sin coincidencias para «${debounced}»`} text="Prueba con menos palabras o revisa la ortografía; no importan acentos ni mayúsculas." />
+              <SearchState icon={<SearchX size={22} />} title={`Sin coincidencias para «${activeQuery}»`} text="Prueba con menos palabras o revisa la ortografía; no importan acentos ni mayúsculas." />
             ) : (
               <>
                 <p className="flex items-center gap-2 px-3 pb-2 pt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-faint" aria-live="polite">
@@ -263,7 +313,7 @@ export function CommandPalette({ open, onOpenChange, initial, onLocate }: { open
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line bg-chip/40 px-4 py-2.5 text-caption text-faint max-sm:hidden sm:px-5">
             <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> navegar</span>
-            <span className="flex items-center gap-1.5"><Kbd><CornerDownLeft size={11} /></Kbd> localizar en la tabla</span>
+            <span className="flex items-center gap-1.5"><Kbd><CornerDownLeft size={11} /></Kbd> {mode === 'locate' ? 'localizar en la tabla' : 'mostrar todas en la lista'}</span>
             <span className="flex items-center gap-1.5"><Kbd>Mayús</Kbd><Kbd><CornerDownLeft size={11} /></Kbd> o doble clic: reproducir</span>
             <span className="ml-auto flex items-center gap-1.5"><Kbd>Esc</Kbd> cerrar</span>
           </div>
