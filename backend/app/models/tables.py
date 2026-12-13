@@ -194,3 +194,34 @@ class Lyrics(Base):
     fingerprint: Mapped[str | None] = mapped_column(String)
     error: Mapped[str | None] = mapped_column(String)
     updated_utc: Mapped[datetime | None] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
+
+
+class FavoriteTrack(Base):
+    __tablename__ = "favorite_tracks"
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    track_id: Mapped[str] = mapped_column(ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True)
+    created_utc: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+
+
+class Playlist(Base):
+    __tablename__ = "playlists"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    created_utc: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    updated_utc: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
+
+
+class PlaylistTrack(Base):
+    __tablename__ = "playlist_tracks"
+    playlist_id: Mapped[str] = mapped_column(ForeignKey("playlists.id", ondelete="CASCADE"), primary_key=True)
+    track_id: Mapped[str] = mapped_column(ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class TrackPlayStats(Base):
+    __tablename__ = "track_play_stats"
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    track_id: Mapped[str] = mapped_column(ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True)
+    play_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_played_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)

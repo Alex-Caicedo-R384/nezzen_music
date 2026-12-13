@@ -66,7 +66,7 @@ Persisten avisos previos de `flushSync` del virtualizador durante Vitest, de dep
 
 - **E2 — letras:** existen `Lyrics` y la migración `0005`; faltan extracción incrustada, lectura de LRC autorizado en Drive, importación/correcciones locales, parser LRC, endpoints, sincronización con posición real y preferencias/interfaz. No hay letras operativas todavía.
 - **E3 — modo cine:** pendiente; tampoco hay visualizador basado en `AnalyserNode`. Debe reutilizar el mismo elemento de audio y comenzar después de validar E2.
-- **E4:** estadísticas, favoritos/puntuaciones, marcadores y playlists inteligentes siguen pendientes. Guardar la cola como playlist requiere implementar primero playlists reales.
+- **Colecciones:** favoritos, playlists importadas y top de reproducciones Musicolet están implementados en V2 con persistencia local por cuenta. Crear/editar playlists desde selección de canciones, estadísticas de reproducción nativas y playlists inteligentes siguen pendientes.
 - **Cuatro descargas completas:** no ejecutadas aquí. El adjunto menciona cuatro archivos y aproximadamente 123 MB, pero no contiene sus IDs verificables. Recuperar exactamente esos IDs y revalidar la lista con el servicio de autorización existente; nunca extenderla a otros archivos.
 - **Bibliotecas muy grandes:** `/tracks/ids` limita la cola a 100.000 IDs y comunica el total real. El frontend avisa y conserva la cola provisional si la colección excede ese límite; no afirma haber incluido todo.
 - **Persistencia:** `player.queue` tiene un límite de 1 MiB. Las colas UUID muy grandes pueden excederlo, especialmente con aleatorio; las regresiones actuales cubren 4.500 IDs backend y 5.000 frontend, no restauración de 100.000 canciones.

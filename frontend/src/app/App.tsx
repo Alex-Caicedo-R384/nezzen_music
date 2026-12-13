@@ -12,6 +12,7 @@ import { TopBar } from '../components/layout/TopBar'
 import { useAutoEnrichmentSync } from '../features/enrichment/useAutoEnrichment'
 import { useLyricsPrefetch } from '../features/lyrics/useLyrics'
 import { LibraryView } from '../features/library/LibraryView'
+import { CollectionsView } from '../features/library/CollectionsView'
 import { usePreferencesSync } from '../features/library/usePreferencesSync'
 import { VIEWS, type ViewId } from '../features/library/views'
 import { useAppearanceSync, useApplyAppearance } from '../features/settings/useAppearanceSync'
@@ -100,6 +101,8 @@ function Shell({ notice, dismiss }: { notice: AuthNotice | null; dismiss: () => 
             <DuplicatesView onLocate={() => setView('songs')} />
           ) : view === 'folders' ? (
             <SourcesView account={account} />
+          ) : view === 'favorites' || view === 'playlists' || view === 'recent' ? (
+            <CollectionsView key={view} view={view} />
           ) : (
             <EmptyState key={current.id} icon={current.icon} title={current.label} description={current.blurb} badge={`Disponible en la ${current.arrivesIn}`} />
           )}

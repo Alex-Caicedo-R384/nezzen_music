@@ -887,6 +887,34 @@ select option {
 .nz-volume[data-boost] { --range-fill: oklch(0.78 0.16 65); }
 .nz-volume[data-boost] .nz-volume-tick { opacity: 0.6; }
 .nz-volume-label { color: oklch(0.8 0.15 65); }
+.nz-volume-tooltip {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(100% + 0.45rem);
+  transform: translate(-50%, 3px);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: var(--fg);
+  padding: 0.18rem 0.45rem;
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.28);
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.nz-volume:hover .nz-volume-tooltip,
+.nz-volume:focus-within .nz-volume-tooltip {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nz-volume-tooltip { transition: none; }
+}
 [data-theme='light'] .nz-volume[data-boost] { --range-fill: oklch(0.62 0.17 55); }
 [data-theme='light'] .nz-volume-label { color: oklch(0.55 0.16 55); }
 [data-theme='contrast'] .nz-volume[data-boost] { --range-fill: var(--accent); }

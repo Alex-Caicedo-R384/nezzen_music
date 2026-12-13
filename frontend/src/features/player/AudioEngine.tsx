@@ -8,20 +8,20 @@ import { registerAudioElement, setOutputBoost } from '../cinema/audioAnalysis'
 
 /** Explica un error de reproducción consultando el backend (el elemento <audio> no expone
  *  el código HTTP). Pide un solo byte. */
-async function diagnose(id: string): Promise<string> {
+async function diagnose(id: string): Promise<{ message: string; unavailable: boolean }> {
   try {
     const r = await fetch(streamUrl(id), { headers: { Range: 'bytes=0-0' }, credentials: 'same-origin' })
-    if (r.ok) return 'El navegador no pudo decodificar este archivo (formato o códec no compatible, o archivo dañado).'
+    if (r.ok) return { message: 'El navegador no pudo decodificar este archivo (formato o códec no compatible, o archivo dañado).', unavailable: false }
     const body = await r.json().catch(() => null)
     const d = body?.detail
     const msg = typeof d === 'string' ? d : d?.message
-    if (r.status === 401) return 'La autorización de Google caducó o se revocó. Vuelve a conectar tu cuenta.'
-    if (r.status === 404) return msg ?? 'La canción ya no existe en Google Drive.'
-    if (r.status === 410) return 'La canción ya no está disponible en Google Drive.'
-    if (r.status === 429) return 'Google Drive limitó temporalmente las descargas. Inténtalo en unos segundos.'
-    return msg ?? `Google Drive respondió ${r.status}.`
+    if (r.status === 401) return { message: 'La autorización de Google caducó o se revocó. Vuelve a conectar tu cuenta.', unavailable: false }
+    if (r.status === 404) return { message: msg ?? 'La canción ya no existe en Google Drive.', unavailable: false }
+    if (r.status === 410) return { message: 'La canción ya no está disponible en Google Drive.', unavailable: true }
+    if (r.status === 429) return { message: 'Google Drive limitó temporalmente las descargas. Inténtalo en unos segundos.', unavailable: false }
+    return { message: msg ?? `Google Drive respondió ${r.status}.`, unavailable: false }
   } catch {
-    return 'Error de red: no se pudo contactar con el backend local.'
+    return { message: 'Error de red: no se pudo contactar con el backend local.', unavailable: false }
   }
 }
 
@@ -225,9 +225,15 @@ export function AudioEngine() {
       report({ status: 'error', wantsPlay: false, error: 'Este archivo tiene demasiados tramos dañados (el navegador no puede decodificarlos). Prueba a volver a convertirlo o descargarlo.' })
       return
     }
-    report({ status: 'error', wantsPlay: false, error: 'Cargando diagnóstico…' })
+    report({ status: 'error', error: 'Cargando diagnóstico…' })
     void diagnose(id).then((error) => {
-      if (usePlayerStore.getState().current()?.id === id) report({ status: 'error', error })
+      const s = usePlayerStore.getState()
+      if (s.current()?.id !== id) return
+      if (error.unavailable && s.currentUid) {
+        s.remove(s.currentUid)
+        if (usePlayerStore.getState().current()?.id !== id) return
+      }
+      report({ status: 'error', wantsPlay: false, error: error.message })
     })
   }
 

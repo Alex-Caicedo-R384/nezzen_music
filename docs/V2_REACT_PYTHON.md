@@ -153,6 +153,8 @@ Resumen. Comparativa, fuentes oficiales y pasos del mantenedor en **[OAUTH_DESIG
 
 **Nunca se borran registros** por errores de autenticación, red, cuota, permisos de subcarpetas (resultado `partial`), cancelación o fallo. Quitar una carpeta (`DELETE …?confirm=true`, con diálogo de confirmación en la interfaz) elimina sus registros locales, nunca archivos de Drive, y conserva el historial de escaneos.
 
+Las pistas `missing`, `trashed` y `deleted` se excluyen de las consultas normales y de la cola automática; sus registros se conservan y se pueden consultar con el filtro explícito de disponibilidad. Al cargar metadatos de una cola ya guardada, las entradas en esos estados también se retiran de esa cola. Si un stream viejo devuelve `410` antes de cargar esos metadatos, el reproductor retira esa entrada y continúa con la siguiente.
+
 ## 7. Preparación de metadatos y portadas (Entrega C)
 
 La Drive API no lee etiquetas: hace falta Mutagen sobre el contenido. Arquitectura preparada:

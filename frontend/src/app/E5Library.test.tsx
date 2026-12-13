@@ -180,6 +180,6 @@ describe('E5 · lateral', () => {
     await start()
     const navEl = screen.getByRole('navigation', { name: 'Biblioteca' })
     expect(within(navEl).getByRole('button', { name: /^Álbumes$/ })).toBeInTheDocument()
-    expect(within(navEl).getByRole('button', { name: /Favoritos.*próximamente/ })).toBeInTheDocument()
+    expect(within(navEl).getByRole('button', { name: 'Favoritos' })).toBeInTheDocument()
   })
 })

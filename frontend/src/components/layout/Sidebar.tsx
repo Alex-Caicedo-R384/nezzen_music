@@ -50,7 +50,7 @@ export function Sidebar({ active, onSelect }: Props) {
       {LIBRARY.map((id) => (
         <Item key={id} view={byId(id)} active={active === id} onSelect={onSelect} count={id === 'songs' ? stats.data?.visible : id === 'duplicates' ? dupCount : undefined} />
       ))}
-      <p className="mt-4 flex items-center gap-2 px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Colecciones <span className="rounded-full border border-line px-1.5 py-px text-[9px] tracking-wider">Próximamente</span></p>
+      <p className="mt-4 px-3 pb-1.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Colecciones</p>
       {COLLECTIONS.map((id) => (
         <Item key={id} view={byId(id)} active={active === id} onSelect={onSelect} />
       ))}

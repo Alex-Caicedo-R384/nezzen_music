@@ -158,6 +158,19 @@ export const autoAction = (action: 'pause' | 'resume' | 'cancel') => api<AutoSta
 export const saveAutoSettings = (body: { enabled?: boolean; background?: boolean; auto_full?: boolean }) =>
   api<AutoStatus>('/api/enrichment/auto/settings', { method: 'PUT', body: JSON.stringify(body) })
 export const fetchNeedsAuthorization = (signal?: AbortSignal) => api<NeedsAuthList>('/api/enrichment/needs-authorization', { signal })
+
+export interface CollectionTrack extends Track {}
+export interface CollectionImportTrack { title: string; artist: string; album: string; position?: number; play_count?: number; last_played_utc?: string | null }
+export interface CollectionImportPayload { playlists: { name: string; tracks: CollectionImportTrack[] }[]; favorites: CollectionImportTrack[]; stats: CollectionImportTrack[] }
+export interface CollectionImportPreview { matched: number; ambiguous: number; not_found: number; items: { kind: string; playlist?: string; title: string; artist: string; album: string; status: 'matched' | 'ambiguous' | 'not_found'; track_id: string | null; candidates: { id: string; title: string; artist: string | null; album: string | null }[] }[] }
+export const fetchFavorites = (signal?: AbortSignal) => api<{ items: CollectionTrack[]; total: number }>('/api/collections/favorites', { signal })
+export const fetchPlaylists = (signal?: AbortSignal) => api<{ id: string; name: string; track_count: number }[]>('/api/collections', { signal })
+export const fetchPlaylist = (id: string, signal?: AbortSignal) => api<{ id: string; name: string; items: CollectionTrack[]; total: number }>(`/api/collections/${encodeURIComponent(id)}`, { signal })
+export const fetchMostPlayed = (signal?: AbortSignal) => api<{ items: { track: CollectionTrack; play_count: number; last_played_utc: string | null }[]; total: number }>('/api/collections/most-played', { signal })
+export const setTrackFavorite = (id: string, favorite: boolean) => api<{ track_id: string; favorite: boolean }>(`/api/collections/tracks/${encodeURIComponent(id)}/favorite`, { method: 'PUT', body: JSON.stringify({ favorite }) })
+export const deletePlaylist = (id: string) => api<{ deleted: boolean }>(`/api/collections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const previewCollectionImport = (body: CollectionImportPayload) => api<CollectionImportPreview>('/api/collections/import/preview', { method: 'POST', body: JSON.stringify(body) })
+export const applyCollectionImport = (body: CollectionImportPayload) => api<{ favorites_added: number; tracks_updated: number; playlists_added: number; unmatched: number }>('/api/collections/import/apply', { method: 'POST', body: JSON.stringify({ ...body, confirmed: true }) })
 export const fetchTracksByIds = (ids: string[], signal?: AbortSignal) =>
   api<Track[]>(`/api/tracks/by-ids?${ids.map((id) => `ids=${encodeURIComponent(id)}`).join('&')}`, { signal })
 export const fetchAutoEstimate = (signal?: AbortSignal) =>

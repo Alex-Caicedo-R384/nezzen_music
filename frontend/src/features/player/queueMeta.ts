@@ -79,7 +79,7 @@ async function flush() {
       const tracks = await fetchTracksByIds(chunk)
       if (batchGeneration !== generation) return
       useQueueMetaStore.getState().prime(tracks)
-      dropTrashed(tracks)
+      dropUnplayable(tracks)
     } catch {
       /* se reintentará cuando vuelva a hacer falta */
     } finally {
@@ -88,10 +88,9 @@ async function flush() {
   }
 }
 
-/** Lo que está en la papelera de Drive (o eliminado) sale de la cola: no se puede
- *  reproducir (el stream responde 410) y no debe aparecer. El registro se conserva. */
-function dropTrashed(tracks: TrackLite[]) {
-  const gone = new Set(tracks.filter((t) => t.availability === 'trashed' || t.availability === 'deleted').map((t) => t.id))
+/** Estados para los que el endpoint de audio responde 410; el registro local se conserva. */
+function dropUnplayable(tracks: TrackLite[]) {
+  const gone = new Set(tracks.filter((t) => ['missing', 'trashed', 'deleted'].includes(t.availability)).map((t) => t.id))
   if (!gone.size) return
   const player = usePlayerStore.getState()
   for (const entry of player.queue) if (gone.has(entry.id)) player.remove(entry.uid)

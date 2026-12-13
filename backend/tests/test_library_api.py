@@ -41,33 +41,33 @@ def titles(client, **params):
     return [t["title"] for t in client.get("/api/tracks", params=params).json()["items"]]
 
 
-def test_default_sort_is_modified_desc_nulls_last_hides_deleted(client):
+def test_default_sort_is_modified_desc_nulls_last_hides_unavailable(client):
     seed(client)
-    assert titles(client) == ["zeta", "Canción del mar", "Alpha", "100% real_mix"]
+    assert titles(client) == ["zeta", "Canción del mar", "100% real_mix"]
 
 
 def test_sort_by_date_ascending_is_real_date_order(client):
     seed(client)
-    assert titles(client, sort="modified_utc", order="asc") == ["Alpha", "Canción del mar", "zeta", "100% real_mix"]
+    assert titles(client, sort="modified_utc", order="asc") == ["Canción del mar", "zeta", "100% real_mix"]
 
 
 def test_sort_by_duration_is_numeric(client):
     seed(client)
-    assert titles(client, sort="duration_ms", order="asc") == ["zeta", "Canción del mar", "100% real_mix", "Alpha"]
+    assert titles(client, sort="duration_ms", order="asc") == ["zeta", "Canción del mar", "100% real_mix"]
     assert titles(client, sort="duration_ms", order="desc")[0] == "100% real_mix"
 
 
 def test_sort_by_title_is_case_insensitive(client):
     seed(client)
-    assert titles(client, sort="title", order="asc") == ["100% real_mix", "Alpha", "Canción del mar", "zeta"]
+    assert titles(client, sort="title", order="asc") == ["100% real_mix", "Canción del mar", "zeta"]
 
 
 def test_pagination(client):
     seed(client)
     p1 = client.get("/api/tracks", params={"limit": 2, "offset": 0, "sort": "title", "order": "asc"}).json()
     p2 = client.get("/api/tracks", params={"limit": 2, "offset": 2, "sort": "title", "order": "asc"}).json()
-    assert p1["total"] == p2["total"] == 4
-    assert [t["title"] for t in p1["items"] + p2["items"]] == ["100% real_mix", "Alpha", "Canción del mar", "zeta"]
+    assert p1["total"] == p2["total"] == 3
+    assert [t["title"] for t in p1["items"] + p2["items"]] == ["100% real_mix", "Canción del mar", "zeta"]
 
 
 def test_search_is_accent_insensitive_and_matches_filename_artist(client):
@@ -83,13 +83,13 @@ def test_search_escapes_like_wildcards(client):
     assert titles(client, q="%") == ["100% real_mix"]
     assert titles(client, q="_") == ["100% real_mix"]
     assert titles(client, q="'; DROP TABLE tracks; --") == []
-    assert client.get("/api/tracks").json()["total"] == 4
+    assert client.get("/api/tracks").json()["total"] == 3
 
 
 def test_combined_filters(client):
     seed(client)
     assert titles(client, artist="bob", genre="rock", format="flac") == ["zeta"]
-    assert titles(client, format=["mp3", "wav"], sort="title", order="asc") == ["100% real_mix", "Alpha", "Canción del mar"]
+    assert titles(client, format=["mp3", "wav"], sort="title", order="asc") == ["100% real_mix", "Canción del mar"]
     assert titles(client, availability="missing") == ["Alpha"]
     assert titles(client, availability="deleted") == ["Borrada"]
     assert titles(client, metadata="error") == ["100% real_mix"]
@@ -106,7 +106,7 @@ def test_invalid_params_rejected(client, params):
 def test_stats_and_filter_options(client):
     seed(client)
     st = client.get("/api/library/stats").json()
-    assert st["total"] == 5 and st["visible"] == 4 and st["folders"] == 1
+    assert st["total"] == 5 and st["visible"] == 3 and st["folders"] == 1
     assert st["total_duration_ms"] == 1_290_000
     assert {"value": "deleted", "count": 1} in st["by_availability"]
     opts = client.get("/api/library/filter-options").json()
@@ -199,7 +199,7 @@ def test_lyrics_filter_and_counts(client):
         s.add(Lyrics(track_id="t3", account_id=acc, source="none", synced=False, content=None))
     assert titles(client, lyrics="enhanced") == ["Canción del mar"]
     assert titles(client, lyrics="synced") == ["zeta"]
-    assert titles(client, lyrics=["enhanced", "plain"], sort="title", order="asc") == ["Alpha", "Canción del mar"]
+    assert titles(client, lyrics=["enhanced", "plain"], sort="title", order="asc") == ["Canción del mar"]
     assert titles(client, lyrics="none") == ["100% real_mix"]
     opts = client.get("/api/library/filter-options").json()["lyrics"]
     assert opts == [{"value": k, "count": 1} for k in ("enhanced", "synced", "plain", "none")]

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 import httpx
 
-from app.api import auth, drive, editor, enrichment, folders, health, lyrics, preferences, scans, tracks
+from app.api import auth, collections, drive, editor, enrichment, folders, health, lyrics, preferences, scans, tracks
 from app.api.csrf import CSRFMiddleware
 from app.core.config import APP_VERSION, Settings, get_settings
 from app.db.migrate import upgrade_to_head
@@ -91,7 +91,7 @@ def create_app(settings: Settings | None = None, transport: httpx.BaseTransport 
     )
     app.add_middleware(CSRFMiddleware, allowed_origins=[*settings.cors_origins, settings.frontend_url])
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-    for r in (health.router, auth.router, drive.router, folders.router, scans.router, tracks.router, editor.router, enrichment.router, lyrics.router, preferences.router):
+    for r in (health.router, auth.router, drive.router, folders.router, scans.router, tracks.router, collections.router, editor.router, enrichment.router, lyrics.router, preferences.router):
         app.include_router(r, prefix="/api")
 
     dist = Path(settings.frontend_dist)

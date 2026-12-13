@@ -28,9 +28,9 @@ function decodeError(atSec: number, current = atSec) {
   Object.defineProperty(a, 'error', { configurable: true, get: () => null })
 }
 
-async function start() {
+async function start(streamStatus = 206) {
   const load = vi.spyOn(HTMLMediaElement.prototype, 'load')
-  mockApi({ tracks: [makeTrack(1, { title: 'Re:make' }), makeTrack(2, { title: 'Otra' })] })
+  mockApi({ tracks: [makeTrack(1, { title: 'Re:make' }), makeTrack(2, { title: 'Otra' })], streamStatus })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
   await screen.findByRole('grid')
   act(() => usePlayerStore.getState().playCollection(['t1', 't2'], 't1', { kind: 'library', label: 'Todas' }))
@@ -39,6 +39,16 @@ async function start() {
 }
 
 describe('Recuperación ante tramas de audio dañadas', () => {
+  it('si Drive confirma que la canción actual ya no está disponible, la quita y sigue la cola', async () => {
+    await start(410)
+    Object.defineProperty(audio(), 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) })
+    fireEvent.error(audio())
+    await waitFor(() => expect(usePlayerStore.getState().current()?.id).toBe('t2'))
+    expect(usePlayerStore.getState().queue.map((q) => q.id)).toEqual(['t2'])
+    expect(usePlayerStore.getState().error).toBeNull()
+    expect(usePlayerStore.getState().wantsPlay).toBe(true)
+  })
+
   it('reanuda justo después del punto roto, en la misma canción y sin error ni tocar la cola', async () => {
     const load = await start()
     const queue = usePlayerStore.getState().queue

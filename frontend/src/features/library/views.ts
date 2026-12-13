@@ -18,7 +18,7 @@ export const VIEWS: ViewDef[] = [
   { id: 'genres', label: 'Géneros', icon: Tags, blurb: 'Agrupa por género a partir de las etiquetas.', arrivesIn: 'Entrega E5', ready: true },
   { id: 'duplicates', label: 'Posibles duplicados', icon: CopyCheck, blurb: 'Canciones repetidas o muy parecidas en tu biblioteca, para revisarlas.', arrivesIn: 'Entrega E6', ready: true },
   { id: 'folders', label: 'Carpetas', icon: FolderTree, blurb: 'Carpetas de Google Drive y su estado de sincronización.', arrivesIn: 'Entrega B', ready: true },
-  { id: 'favorites', label: 'Favoritos', icon: Heart, blurb: 'Canciones que marcaste como favoritas.', arrivesIn: 'Entrega D' },
-  { id: 'playlists', label: 'Listas de reproducción', icon: ListMusic, blurb: 'Crea y ordena tus listas.', arrivesIn: 'Entrega D' },
-  { id: 'recent', label: 'Reproducciones recientes', icon: Clock, blurb: 'Lo último que escuchaste.', arrivesIn: 'Entrega D' },
+  { id: 'favorites', label: 'Favoritos', icon: Heart, blurb: 'Canciones que marcaste como favoritas.', arrivesIn: 'Disponible', ready: true },
+  { id: 'playlists', label: 'Listas de reproducción', icon: ListMusic, blurb: 'Tus listas guardadas.', arrivesIn: 'Disponible', ready: true },
+  { id: 'recent', label: 'Más escuchadas', icon: Clock, blurb: 'Canciones ordenadas por cantidad de reproducciones.', arrivesIn: 'Disponible', ready: true },
 ]

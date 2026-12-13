@@ -107,9 +107,9 @@ def apply_filters(stmt: Select, f: TrackFilters) -> Select:
     if f.availability:
         conds.append(Track.availability.in_(f.availability))
     elif not f.include_deleted:
-        # Lo que está en la papelera de Drive no aparece en la biblioteca, la búsqueda ni las
-        # colas; el registro se conserva y vuelve solo si se restaura en Drive.
-        conds.append(Track.availability.not_in(("deleted", "trashed")))
+        # Las pistas ausentes o en la papelera no aparecen en la biblioteca ni en las colas;
+        # el registro se conserva para poder mostrarlo con un filtro explícito y recuperarlo.
+        conds.append(Track.availability.not_in(("deleted", "trashed", "missing")))
     if f.metadata:
         conds.append(Track.enrichment_state.in_(f.metadata))
     elif hide_pending_seconds > 0:
