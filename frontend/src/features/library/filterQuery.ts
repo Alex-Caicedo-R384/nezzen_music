@@ -4,9 +4,9 @@ export function filtersToQuery(f: LibraryFilters) {
   const minutes = (v: string) => (v === '' || Number.isNaN(Number(v)) ? undefined : Math.round(Number(v) * 60))
   return {
     q: f.q.trim() || undefined,
-    artist: f.artist || undefined,
-    album: f.album || undefined,
-    genre: f.genre || undefined,
+    artist: f.artist.length ? f.artist : undefined,
+    album: f.album.length ? f.album : undefined,
+    genre: f.genre.length ? f.genre : undefined,
     format: f.formats.length ? f.formats : undefined,
     availability: f.availability.length ? f.availability : undefined,
     metadata: f.metadata.length ? f.metadata : undefined,

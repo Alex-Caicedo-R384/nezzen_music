@@ -21,9 +21,9 @@ export const scopeToQuery = (s: LibraryScope | null) =>
 
 export interface LibraryFilters {
   q: string
-  artist: string
-  album: string
-  genre: string
+  artist: string[]
+  album: string[]
+  genre: string[]
   formats: string[]
   availability: string[]
   metadata: string[]
@@ -56,7 +56,7 @@ export const DEFAULT_TABLE: TablePrefs = {
 }
 
 export const EMPTY_FILTERS: LibraryFilters = {
-  q: '', artist: '', album: '', genre: '', formats: [], availability: [], metadata: [], lyrics: [],
+  q: '', artist: [], album: [], genre: [], formats: [], availability: [], metadata: [], lyrics: [],
   modifiedFrom: '', modifiedTo: '', durationMin: '', durationMax: '',
 }
 
@@ -102,7 +102,13 @@ export const useLibraryStore = create<LibraryState>()((set) => ({
     set((s) => ({
       hydrated: true,
       table: table ? sanitizeTable({ ...DEFAULT_TABLE, ...table }) : s.table,
-      filters: filters ? { ...EMPTY_FILTERS, ...filters } : s.filters,
+      filters: filters ? {
+        ...EMPTY_FILTERS,
+        ...filters,
+        artist: selectedValues(filters.artist),
+        album: selectedValues(filters.album),
+        genre: selectedValues(filters.genre),
+      } : s.filters,
     })),
   focusTrack: (id) => set({ focusedTrackId: id }),
   locate: null,
@@ -114,6 +120,12 @@ export const useLibraryStore = create<LibraryState>()((set) => ({
   openScope: (scope) => set({ scope, reveal: false }),
   clearScope: () => set({ scope: null }),
 }))
+
+/** Las preferencias guardadas antes de las selecciones múltiples contienen una cadena. */
+function selectedValues(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string' && item.length > 0)
+  return typeof value === 'string' && value ? [value] : []
+}
 
 /** Preferencias guardadas por versiones anteriores pueden carecer de columnas nuevas. */
 function sanitizeTable(t: TablePrefs): TablePrefs {

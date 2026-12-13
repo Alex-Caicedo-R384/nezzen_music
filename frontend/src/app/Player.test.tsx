@@ -66,7 +66,7 @@ describe('E1 · cola automática', () => {
     const all = tracks(6, (i) => ({ album: i % 2 ? 'Evolve' : 'Mareas', track_number: 7 - i }))
     mockApi({ tracks: all, folders: [folder] })
     renderApp()
-    act(() => useLibraryStore.getState().setFilter('album', 'Evolve'))
+    act(() => useLibraryStore.getState().setFilter('album', ['Evolve']))
     act(() => useLibraryStore.getState().setTable({ sorting: [{ id: 'track_number', desc: false }] }))
     await userEvent.dblClick(await rowOf('Canción 3'))
     await waitFor(() => expect(ids()).toEqual(['t5', 't3', 't1'])) // pistas 2, 4, 6 del álbum

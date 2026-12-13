@@ -46,7 +46,7 @@ const FIELD_LABEL = { artist: 'artistas', album: 'álbumes', genre: 'géneros' }
 /** Valor de artista/álbum/género con búsqueda y paginación en el servidor: encuentra
  *  cualquier valor de bibliotecas grandes (sin el tope fijo de 500 opciones). */
 function ValueChip({ label, field }: { label: string; field: 'artist' | 'album' | 'genre' }) {
-  const value = useLibraryStore((s) => s.filters[field])
+  const selected = useLibraryStore((s) => s.filters[field])
   const setFilter = useLibraryStore((s) => s.setFilter)
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -63,8 +63,9 @@ function ValueChip({ label, field }: { label: string; field: 'artist' | 'album' 
   const total = values.data?.pages[0]?.total ?? 0
   return (
     <DropdownMenu open={open} onOpenChange={(v) => { setOpen(v); if (!v) setQ('') }}>
-      <DropdownMenuTrigger className={cn(chip, 'max-w-56', value ? chipOn : chipIdle)} aria-label={`${label}: ${value || 'todos'}`}>
-        <span className="truncate">{value ? <><span className="text-muted">{label}:</span> {value}</> : label}</span>
+      <DropdownMenuTrigger className={cn(chip, 'max-w-56', selected.length ? chipOn : chipIdle)} aria-label={`${label}: ${selected.length ? `${selected.length} seleccionados` : 'todos'}`}>
+        <span className="truncate">{selected.length ? <><span className="text-muted">{label}:</span> {selected.length === 1 ? selected[0] : `${selected.length} seleccionados`}</> : label}</span>
+        {selected.length > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-fg">{selected.length}</span>}
         <ChevronDown size={12} className="shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[min(92vw,300px)] p-1.5">
@@ -72,8 +73,8 @@ function ValueChip({ label, field }: { label: string; field: 'artist' | 'album' 
           <Search size={13} aria-hidden />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar ${FIELD_LABEL[field]}`} aria-label={`Buscar ${FIELD_LABEL[field]}`} />
         </label>
-        <DropdownMenuItem onSelect={() => setFilter(field, '')}>
-          <span>Todos los {FIELD_LABEL[field]}</span>{!value && <Check size={13} className="text-accent" />}
+        <DropdownMenuItem onSelect={() => setFilter(field, [])}>
+          <span>Todos los {FIELD_LABEL[field]}</span>{!selected.length && <Check size={13} className="text-accent" />}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <div className="nz-scroll max-h-72 overflow-y-auto" role="group" aria-label={label} aria-busy={values.isFetching || undefined}>
@@ -81,10 +82,18 @@ function ValueChip({ label, field }: { label: string; field: 'artist' | 'album' 
           {values.isError && <p className="px-2.5 py-2 text-[12px] text-red-400">No se pudieron cargar los valores.</p>}
           {!values.isPending && !values.isError && items.length === 0 && <p className="px-2.5 py-2 text-[12px] text-faint">{dq ? `Sin coincidencias para «${dq}»` : 'Sin valores todavía'}</p>}
           {items.map((v) => (
-            <DropdownMenuItem key={v.value} onSelect={() => setFilter(field, v.value)}>
+            <DropdownMenuCheckboxItem
+              key={v.value}
+              checked={selected.includes(v.value)}
+              onCheckedChange={(checked) => {
+                const current = useLibraryStore.getState().filters[field]
+                setFilter(field, checked ? [...current, v.value] : current.filter((item) => item !== v.value))
+              }}
+              onSelect={(e) => e.preventDefault()}
+            >
               <span className="min-w-0 flex-1 truncate">{v.value}</span>
-              <span className="flex items-center gap-1.5 text-[11px] tabular-nums text-faint">{v.count.toLocaleString('es')}{value === v.value && <Check size={13} className="text-accent" />}</span>
-            </DropdownMenuItem>
+              <span className="text-[11px] tabular-nums text-faint">{v.count.toLocaleString('es')}</span>
+            </DropdownMenuCheckboxItem>
           ))}
           {values.hasNextPage && (
             <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void values.fetchNextPage() }} disabled={values.isFetchingNextPage}>
@@ -155,7 +164,14 @@ function ActiveChips() {
   const f = useLibraryStore((s) => s.filters)
   const setFilter = useLibraryStore((s) => s.setFilter)
   const chips: { key: string; label: string; clear: () => void }[] = []
-  for (const [k, l] of [['artist', 'Artista'], ['album', 'Álbum'], ['genre', 'Género']] as const) if (f[k]) chips.push({ key: k, label: `${l}: ${f[k]}`, clear: () => setFilter(k, '') })
+  for (const [k, l] of [['artist', 'Artista'], ['album', 'Álbum'], ['genre', 'Género']] as const) {
+    const values = f[k]
+    if (values.length) chips.push({
+      key: k,
+      label: values.length === 1 ? `${l}: ${values[0]}` : `${values.length} ${FIELD_LABEL[k]}`,
+      clear: () => setFilter(k, []),
+    })
+  }
   for (const [k, l] of [['formats', 'Formato'], ['availability', 'Disponibilidad'], ['metadata', 'Metadatos'], ['lyrics', 'Letras']] as const) if (f[k].length) chips.push({ key: k, label: `${l} (${f[k].length})`, clear: () => setFilter(k, []) })
   if (f.modifiedFrom || f.modifiedTo || f.durationMin || f.durationMax) chips.push({ key: 'range', label: 'Fecha y duración', clear: () => { setFilter('modifiedFrom', ''); setFilter('modifiedTo', ''); setFilter('durationMin', ''); setFilter('durationMax', '') } })
   if (!chips.length) return null

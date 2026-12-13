@@ -72,9 +72,9 @@ def track_query(
     sort: SortField = "modified_utc",
     order: str = Query(default="desc", pattern="^(asc|desc)$"),
     q: str | None = Query(default=None, max_length=200),
-    artist: str | None = Query(default=None, max_length=300),
-    album: str | None = Query(default=None, max_length=300),
-    genre: str | None = Query(default=None, max_length=200),
+    artist: Annotated[list[str] | None, Query()] = None,
+    album: Annotated[list[str] | None, Query()] = None,
+    genre: Annotated[list[str] | None, Query()] = None,
     format: Annotated[list[Format] | None, Query()] = None,  # noqa: A002
     availability: Annotated[list[Availability] | None, Query()] = None,
     metadata: Annotated[list[MetadataState] | None, Query()] = None,

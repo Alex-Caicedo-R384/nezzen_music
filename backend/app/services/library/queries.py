@@ -36,9 +36,9 @@ SORT_COLUMNS = {
 class TrackFilters:
     account_id: str = ""  # obligatorio: toda consulta se limita a la cuenta de la sesión
     q: str | None = None
-    artist: str | None = None
-    album: str | None = None
-    genre: str | None = None
+    artist: str | list[str] | None = None
+    album: str | list[str] | None = None
+    genre: str | list[str] | None = None
     formats: list[str] = field(default_factory=list)
     availability: list[str] = field(default_factory=list)
     metadata: list[str] = field(default_factory=list)
@@ -97,9 +97,11 @@ def apply_filters(stmt: Select, f: TrackFilters) -> Select:
     if f.q and f.q.strip():
         for term in normalize_search(f.q).split()[:8]:
             conds.append(Track.search_text.like(f"%{_escape_like(term)}%", escape="\\"))
-    for col, value in ((Track.artist, f.artist), (Track.album, f.album), (Track.genre, f.genre)):
-        if value:
-            conds.append(col.collate("NOCASE") == value)
+    for col, values in ((Track.artist, f.artist), (Track.album, f.album), (Track.genre, f.genre)):
+        if isinstance(values, str):
+            values = [values]
+        if values:
+            conds.append(col.collate("NOCASE").in_(values))
     if f.formats:
         conds.append(Track.extension.in_(f.formats))
     if f.availability:

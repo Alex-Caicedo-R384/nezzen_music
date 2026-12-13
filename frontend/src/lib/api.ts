@@ -49,9 +49,9 @@ export interface TrackQuery {
   sort: string
   order: 'asc' | 'desc'
   q?: string
-  artist?: string
-  album?: string
-  genre?: string
+  artist?: string | string[]
+  album?: string | string[]
+  genre?: string | string[]
   format?: string[]
   availability?: string[]
   metadata?: string[]
